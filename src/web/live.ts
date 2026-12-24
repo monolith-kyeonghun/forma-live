@@ -1,3 +1,4 @@
+import { scan } from './scan'
 import { Matrix4, Quaternion } from 'three'
 import {
   createIcons,
@@ -8,6 +9,7 @@ import {
   Eye,
   EyeOff,
   ScanFace,
+  Palette,
   LockKeyhole,
   Video,
   Pause,
@@ -18,7 +20,20 @@ import { View } from '../view'
 import type { loadFit } from './fit'
 
 createIcons({
-  icons: { Ellipsis, CircleHelp, Crosshair, Globe, Eye, EyeOff, ScanFace, LockKeyhole, Video, Pause, Square },
+  icons: {
+    Ellipsis,
+    CircleHelp,
+    Crosshair,
+    Globe,
+    Eye,
+    EyeOff,
+    ScanFace,
+    Palette,
+    LockKeyhole,
+    Video,
+    Pause,
+    Square,
+  },
 })
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = (id: string) => $<HTMLInputElement>(id)
@@ -62,6 +77,37 @@ function setup(head: Head, view: View) {
   const mirror = new Matrix4().makeScale(-1, 1, 1)
   let face: Float32Array | undefined
   let solver: Solver | undefined
+  let refining: ReturnType<typeof scan> | undefined
+  const precise = button('precision')
+  const intro = $<HTMLDialogElement>('intro')
+  const natural = button('natural')
+  let hasTexture = false,
+    naturalOn = false,
+    refined = 0
+  let messageUntil = 0
+  function updateActions() {
+    const active = mode === 'live' && match.checked && !!face
+    precise.hidden = !refining && !active
+    $('rematch').hidden = mode !== 'live' || !match.checked || (!face && !fittingFailed) || !!refining
+    natural.hidden = !hasTexture || !match.checked || !!refining
+    precise.classList.toggle('scanning', !!refining)
+    if (!refining) title(precise.querySelector('span')!, refined ? '다시 정밀 맞춤' : '정밀 맞춤')
+  }
+  function cancelScan() {
+    refining?.close()
+    refining = undefined
+    intro.close()
+    messageUntil = 0
+    hint()
+    updateActions()
+  }
+  function clearLook() {
+    cancelScan()
+    refined = 0
+    hasTexture = naturalOn = false
+    view.setProjection()
+    finish()
+  }
   let fittingFailed = false
   let stable = 0,
     samples = 0,
@@ -77,8 +123,8 @@ function setup(head: Head, view: View) {
   function showFace() {
     const useFace = match.checked && !!face
     head.setFace(useFace ? face : undefined)
-    title($('name'), useFace ? '내 얼굴 맞춤' : 'GNM Head')
-    $('rematch').hidden = mode !== 'live' || !match.checked || (!face && !fittingFailed)
+    title($('name'), useFace ? (refined ? '정밀 맞춤 · ' + refined + '방향' : '내 얼굴 맞춤') : 'GNM Head')
+    updateActions()
     render()
   }
   function clearMeasurements() {
@@ -118,11 +164,12 @@ function setup(head: Head, view: View) {
     freeze.disabled = !live
     stop.hidden = mode === 'idle'
     title(stop.querySelector('span')!, frozen ? '초기화' : mode === 'loading' ? '취소' : '종료')
-    $('rematch').hidden = !live || !match.checked || (!face && !fittingFailed)
+    updateActions()
     showPreview()
   }
 
   function end(keep = false) {
+    cancelScan()
     session?.abort()
     session = undefined
     cancelAnimationFrame(frame)
@@ -138,6 +185,7 @@ function setup(head: Head, view: View) {
       state('frozen')
       return
     }
+    clearLook()
     scores = []
     face = undefined
     motion.fill(0)
@@ -164,6 +212,8 @@ function setup(head: Head, view: View) {
   }
 
   function refit() {
+    toggleMenu(false)
+    clearLook()
     clearMeasurements()
     face = undefined
     center()
@@ -187,8 +237,8 @@ function setup(head: Head, view: View) {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: 'user',
-          width: { ideal: 640 },
-          height: { ideal: 480 },
+          width: { ideal: 960 },
+          height: { ideal: 720 },
           frameRate: { ideal: 30 },
         },
         audio: false,
@@ -209,6 +259,7 @@ function setup(head: Head, view: View) {
       if (signal.aborted) return
       api = tracking
       fields = loaded
+      clearLook()
       scores = []
       face = undefined
       clearMeasurements()
@@ -234,7 +285,8 @@ function setup(head: Head, view: View) {
                 if (mode !== 'search') state('search')
                 if (missing > 25) centered = false
                 clearMeasurements()
-                hint('화면 중앙에 얼굴을 비춰 주세요.')
+                if (refining) refining.update(undefined, matrix.elements, () => estimateMotion, 0)
+                else hint('화면 중앙에 얼굴을 비춰 주세요.')
                 orientation.slerp(new Quaternion(), 1 - Math.exp(-dt * 12))
                 scores = scores.map((v) => v * Math.exp(-dt * 12))
                 render()
@@ -253,7 +305,19 @@ function setup(head: Head, view: View) {
               const measured = tracking.coefficients(result)
               scores = measured.map((value, i) => value + ((scores[i] ?? value) - value) * Math.exp(-dt * 32))
 
-              if (match.checked && !face) {
+              if (refining) {
+                const blink = Math.max(
+                  ...result.faceBlendshapes[0].categories
+                    .filter((item) => item.categoryName.startsWith('eyeBlink'))
+                    .map((item) => item.score),
+                )
+                refining.update(
+                  points,
+                  matrix.elements,
+                  () => tracking.expression(measured, fields, new Float32Array(components)),
+                  blink,
+                )
+              } else if (match.checked && !face) {
                 // Average three estimates made from separate frames, compensating
                 // for expression before solving for the neutral GNM face.
                 const frontal = matrix.elements[10] > 0.85 && Math.abs(points[33].x - points[263].x) > 0.105
@@ -284,7 +348,7 @@ function setup(head: Head, view: View) {
                     }
                   }
                 }
-              } else hint()
+              } else if (performance.now() > messageUntil) hint()
               render()
             }
           } catch {
@@ -314,7 +378,51 @@ function setup(head: Head, view: View) {
   $('center').onclick = center
   $('viewport').ondblclick = center
   $('rematch').onclick = refit
+  precise.onclick = () => {
+    if (refining) refining.accept()
+    else intro.showModal()
+  }
+  $('dismiss').onclick = () => intro.close()
+  $('begin').onclick = () => {
+    intro.close()
+    if (!session || !face || refining) return
+    title(precise.querySelector('span')!, '취소')
+    try {
+      refining = scan(head, video, {
+        hint,
+        apply: (fitted, appearance, count) => {
+          face = fitted
+          refined = count
+          hasTexture = naturalOn = input('use-color').checked
+          wire = false
+          if (hasTexture) view.setProjection(appearance.uv, appearance.source, appearance.skin)
+          else view.setProjection()
+          title(precise.querySelector('span')!, '여기까지')
+          showFace()
+          finish()
+        },
+        done: (text) => {
+          refining = undefined
+          updateActions()
+          messageUntil = performance.now() + 2400
+          hint(text)
+        },
+      })
+      updateActions()
+    } catch {
+      hint('정밀 맞춤을 사용할 수 없습니다. 브라우저를 새로고침해 주세요.')
+      messageUntil = performance.now() + 3000
+      updateActions()
+    }
+  }
+  natural.onclick = () => {
+    naturalOn = !naturalOn
+    wire = false
+    finish()
+  }
   match.onchange = () => {
+    cancelScan()
+    finish()
     clearMeasurements()
     if (match.checked && session && !solver) void prepareFit(session.signal)
     showFace()
@@ -341,9 +449,11 @@ function setup(head: Head, view: View) {
   let wire = false,
     color = 0
   function finish() {
+    const textured = match.checked && hasTexture && naturalOn && !wire
+    pressed('natural', textured)
     pressed('wire', wire)
-    colors.forEach((b, i) => b.setAttribute('aria-pressed', String(!wire && color === i)))
-    view.setMode(wire ? 'wire' : 'solid')
+    colors.forEach((b, i) => b.setAttribute('aria-pressed', String(!wire && !textured && color === i)))
+    view.setMode(wire ? 'wire' : textured ? 'texture' : 'solid')
     view.setColor(color)
   }
   $('wire').onclick = () => {
@@ -353,6 +463,7 @@ function setup(head: Head, view: View) {
   colors.forEach(
     (b, i) =>
       (b.onclick = () => {
+        naturalOn = false
         color = i
         wire = false
         finish()

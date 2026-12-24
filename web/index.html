@@ -19,6 +19,7 @@
         <label><input id="match" type="checkbox" checked />내 얼굴 맞춤</label>
         <label><input id="follow" type="checkbox" checked />고개 움직임 반영</label>
         <label><input id="show-preview" type="checkbox" checked />카메라 미리보기</label>
+        <button id="rematch" hidden><i data-lucide="scan-face"></i>기본 맞춤 다시 하기</button>
         <button id="help"><i data-lucide="circle-help"></i>사용 방법</button>
       </section>
     </header>
@@ -45,13 +46,16 @@
           <i data-lucide="eye-off"></i><i data-lucide="eye"></i>
         </button>
       </div>
+      <button id="natural" aria-pressed="false" hidden aria-label="얼굴색 표시 전환">
+        <i data-lucide="palette"></i>얼굴색
+      </button>
       <div class="palette" role="group" aria-label="모델 색상">
         <button style="--color: #ece9e6" aria-label="석고" aria-pressed="true"></button>
         <button style="--color: #b9cee9" aria-label="실버 블루" aria-pressed="false"></button>
         <button style="--color: #eca57f" aria-label="테라코타" aria-pressed="false"></button>
         <button style="--color: #b29afe" aria-label="라벤더" aria-pressed="false"></button>
       </div>
-      <button id="rematch" hidden><i data-lucide="scan-face"></i>다시 맞춤</button>
+      <button id="precision" hidden><i data-lucide="scan-face"></i><span>정밀 맞춤</span></button>
       <div id="hint" role="status" hidden></div>
     </main>
     <footer>
@@ -74,19 +78,36 @@
         </div>
       </div>
     </footer>
+    <dialog id="intro">
+      <h2>정밀 맞춤</h2>
+      <p>밝은 곳에서 얼굴 전체가 보이게 하고, 입을 편하게 다문 채 정면과 양옆을 차례로 보여 주세요.</p>
+      <p>정면을 맞춘 뒤 <b>여기까지</b>를 누르면 한 방향만 적용할 수 있습니다.</p>
+      <p>
+        첫 실행 시 약 45MB를 받습니다. 분석에 쓰는 영상과 얼굴색은 기기 안에서만 처리하고 종료하면 지웁니다.
+      </p>
+      <label><input type="checkbox" id="use-color" checked /> 정면에서 잡은 얼굴색 입히기</label>
+      <div class="actions">
+        <button id="dismiss">취소</button><button id="begin" class="primary">맞춤 시작</button>
+      </div>
+    </dialog>
     <dialog id="guide">
       <h2>실시간 얼굴 모사</h2>
       <p>
         카메라를 켜고 잠시 정면을 보세요. <b>내 얼굴 맞춤</b>이 표시되면 눈·코·입과 턱선의 비율을 반영한
-        얼굴로 표정을 따라 합니다. 머리카락과 피부색은 복제하지 않습니다.
+        얼굴로 표정을 따라 합니다.
+      </p>
+      <p>
+        <b>정밀 맞춤</b>을 누르면 정면과 양옆을 분석합니다. 눈을 뜨고 편안한 표정을 유지하세요. 정면만
+        적용하려면 <b>여기까지</b>를 누르세요. <b>얼굴색</b>을 눌러 정면 사진과 석고 표시를 전환할 수
+        있습니다.
       </p>
       <p>
         <b>표정 강도</b>를 0%로 낮추면 무표정이 되고, 150%까지 올리면 표정이 더 커집니다. 숫자를 누르면 100%로
         돌아갑니다.
       </p>
       <p>
-        <b>표정 고정</b>을 누르면 카메라가 꺼집니다. 멈춘 얼굴도 돌려 보고 강도를 바꿀 수 있습니다.
-        <b>다시 맞춤</b>으로 얼굴형을 새로 맞추세요.
+        <b>표정 고정</b>을 누르면 카메라가 꺼집니다. 멈춘 얼굴도 돌려 보고 강도를 바꿀 수 있습니다. 더
+        보기에서 <b>기본 맞춤 다시 하기</b>로 돌아갈 수 있습니다.
       </p>
       <p>카메라 영상과 얼굴 정보는 기기에서만 처리하고 저장하지 않습니다.</p>
       <button id="close" class="primary">확인</button>

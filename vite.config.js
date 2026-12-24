@@ -18,6 +18,14 @@ export default defineConfig(({ mode }) => {
           // Omit the local editor's 31 manual slider fields on mobile.
           const source = readFileSync('public/head.bin').subarray(0, points * 13 + quads * 8)
           this.emitFile({ type: 'asset', fileName: 'live-head.bin', source })
+          for (const ext of ['js', 'wasm']) {
+            const file = 'litert_wasm_compat_internal.' + ext
+            this.emitFile({
+              type: 'asset',
+              fileName: 'assets/' + file,
+              source: readFileSync('node_modules/@litertjs/core/wasm/' + file),
+            })
+          }
           for (const fileName of readdirSync('public')) {
             if (fileName === 'forma.svg' || fileName.endsWith('-LICENSE.txt')) {
               this.emitFile({ type: 'asset', fileName, source: readFileSync('public/' + fileName) })

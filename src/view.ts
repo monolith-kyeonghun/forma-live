@@ -57,7 +57,11 @@ function clay() {
         if(usePhoto > .5){
           vec3 surface = texture2D(photo, photoUV.xy).rgb;
           vec3 skinLight = (.25 + 1.02 * light) * skin * pow(max(.01,ao),1.32) + spec * .4 + vec3(.05,.052,.066) * fresnel;
-          color = mix(skinLight, surface * (.84 + .21 * light), photoUV.z);
+          color = mix(skinLight, surface * (.84 + .21 * light), max(0.,photoUV.z));
+          if(photoUV.z < -.02) {
+            vec3 oral = mix(vec3(.23,.047,.05), vec3(.85,.80,.72), smoothstep(1.3,1.7,-photoUV.z));
+            color = mix(color, oral * light * pow(ao,1.25), smoothstep(.02,.6,-photoUV.z));
+          }
         }
         gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
@@ -149,7 +153,7 @@ export class View {
     this.draw()
   }
 
-  setProjection(uv?: Float32Array, source?: HTMLImageElement, skin?: Float32Array) {
+  setProjection(uv?: Float32Array, source?: HTMLImageElement | HTMLCanvasElement, skin?: Float32Array) {
     const image = this.material.uniforms.photo
     image.value?.dispose()
     image.value = null
@@ -159,7 +163,9 @@ export class View {
       image.value.colorSpace = T.SRGBColorSpace
       image.value.flipY = false
       image.value.needsUpdate = true
-      this.solid.setAttribute('projectionUV', new T.BufferAttribute(this.surface.smooth(uv), 3))
+      const attribute = this.solid.getAttribute('projectionUV')
+      this.surface.smooth(uv, attribute.array as Float32Array)
+      attribute.needsUpdate = true
     }
   }
 

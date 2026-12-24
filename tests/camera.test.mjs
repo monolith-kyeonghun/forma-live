@@ -7,7 +7,7 @@ const hosted =
   process.env.FORMA_URL || (process.env.npm_lifecycle_event === 'test:web' ? 'http://127.0.0.1:4173/' : '')
 test(
   'Camera-only UI, live matching, expression strength, freeze, privacy and permission errors',
-  { skip: !hosted, timeout: 120000 },
+  { skip: !hosted, timeout: 175000 },
   async (t) => {
     const browser = process.env.FORMA_WEBKIT
       ? await webkit.launch()
@@ -106,6 +106,7 @@ test(
     assert.equal(await page.getAttribute('#hide', 'aria-pressed'), 'false')
     assert.equal(await trackState(), 'live')
     await page.click('#hide')
+    await page.click('#settings')
     await page.click('#rematch')
     await waitMatch()
     await setStrength(0)
@@ -135,7 +136,22 @@ test(
     assert.ok((await hero()).equals(fitted))
     await page.click('#camera')
     await waitMatch()
+    await page.click('#precision')
+    await page.click('#dismiss')
+    await page.click('#precision')
+    await page.click('#begin')
+    await page.locator('#name', { hasText: '정밀 맞춤 · 1방향' }).waitFor({ timeout: 90000 })
+    await page.click('#precision')
+    await page.locator('#hint').waitFor({ state: 'hidden' })
+    assert.equal(await trackState(), 'live')
+    await page.click('#freeze')
+    assert.equal(await trackState(), 'ended')
+    assert.equal(await page.getAttribute('#natural', 'aria-pressed'), 'true')
+    const textured = await hero()
+    await page.click('#natural')
+    assert.ok(!(await hero()).equals(textured))
     await page.click('#stop')
+    assert.equal(await page.isVisible('#natural'), false)
     assert.equal(await trackState(), 'ended')
     assert.equal(await page.textContent('#name'), 'GNM Head')
     await page.click('#camera')

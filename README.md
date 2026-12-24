@@ -8,13 +8,15 @@
 
 1. iPhone Safari 또는 데스크톱 브라우저에서 링크를 열고 **카메라 시작**을 누르세요. 카메라 접근을 허용하면 필요한 모델을 내려받습니다.
 2. 밝은 곳에서 편안한 표정으로 정면을 보세요. **실시간**은 표정 추적 상태입니다. **GNM Head**가 **내 얼굴 맞춤**으로 바뀌면 눈·코·입과 턱선의 비율이 적용된 상태입니다. **다시 맞춤**으로 현재 얼굴에 맞춰 새로 계산할 수 있습니다.
-3. **표정 강도**를 0~150%로 조절하세요. 0%에서는 맞춘 얼굴형을 유지한 채 무표정이 됩니다. 숫자를 누르면 100%로 돌아갑니다.
-4. **표정 고정**으로 카메라를 끈 뒤에도 표정 강도나 시점을 바꿀 수 있습니다. **종료** 또는 **초기화**를 누르면 맞춘 얼굴을 지웁니다.
-5. 오른쪽 위 **더 보기**에서 내 얼굴 맞춤, 고개 움직임, 미리보기를 각각 끄고 켤 수 있습니다. 화면을 두 번 누르면 현재 방향을 정면으로 맞춥니다.
+3. 더 닮게 만들려면 **정밀 맞춤 → 맞춤 시작**을 누르세요. 정면에서 눈을 뜨고 입을 편하게 다문 후 안내에 따라 한쪽으로 약 25°, 다음으로 반대쪽으로 약 25° 고개를 돌리세요. **정밀 맞춤 · 3방향**이 표시되면 완료입니다. 정면만 적용하려면 첫 단계 후 **여기까지**를 누르세요.
+4. **얼굴색**으로 정면에서 얻은 피부색, 눈썹, 입술 등을 표시하거나 석고로 돌아갈 수 있습니다. 안경이나 머리카락이 얼굴을 가리면 해당 부분도 표면에 보일 수 있습니다. **더 보기 → 기본 맞춤 다시 하기**로 정밀 결과를 지울 수 있습니다.
+5. **표정 강도**를 0~150%로 조절하세요. 0%에서는 맞춘 얼굴형을 유지한 채 무표정이 됩니다. 숫자를 누르면 100%로 돌아갑니다.
+6. **표정 고정**으로 카메라를 끈 뒤에도 표정 강도나 시점을 바꿀 수 있습니다. **종료** 또는 **초기화**를 누르면 맞춘 얼굴을 지웁니다.
+7. 오른쪽 위 **더 보기**에서 내 얼굴 맞춤, 고개 움직임, 미리보기를 각각 끄고 켤 수 있습니다. 화면을 두 번 누르면 현재 방향을 정면으로 맞춥니다.
 
 카메라 영상과 얼굴 데이터는 기기 안에서만 처리하며 저장하거나 전송하지 않습니다. 실시간 추적 중에 다른 탭으로 이동하면 카메라가 꺼집니다. 앱 내부 브라우저에서 카메라가 열리지 않으면 링크를 Safari에서 직접 여세요.
 
-웹은 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js)로 얻은 68개 특징점에 GNM Head의 얼굴형 기저 80개를 맞춥니다. 세 프레임에서 표정의 영향을 보정한 뒤 결과를 평균 내고, 실시간 표정에는 GNM OpenXR 데이터를 사용합니다. 단일 카메라 영상에서 추정한 형태여서 iPhone 앱의 ARKit 측정 결과와 다를 수 있습니다. 피부 무늬와 머리카락은 재현하지 않습니다.
+기본 맞춤은 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js)로 얻은 68개 특징점에 GNM Head의 얼굴형 기저 80개를 맞춥니다. 세 프레임에서 표정의 영향을 보정한 뒤 결과를 평균 내고, 실시간 표정에는 GNM OpenXR 데이터를 사용합니다. 단일 카메라 영상에서 추정한 형태여서 iPhone 앱의 ARKit 측정 결과와 다를 수 있습니다. 피부 무늬와 머리카락은 재현하지 않습니다.
 
 ## 다운로드
 
@@ -70,7 +72,7 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist-web
 FORMA_URL=http://127.0.0.1:4173/ npm run test:web
 ```
 
-웹 관련 파일을 main 브랜치에 푸시하면 [GitHub Actions](.github/workflows/pages.yml)에서 dist-web을 빌드해 GitHub Pages에 배포합니다. 모델 파일을 다시 생성하려면 Mac용 설치 후 `.venv/bin/python scripts/web_rig.py`를 실행하세요. [MediaPipe 모델](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)과 [런타임](public/MediaPipe-LICENSE.txt)은 사이트와 함께 제공합니다.
+웹 관련 파일을 main 브랜치에 푸시하면 [GitHub Actions](.github/workflows/pages.yml)에서 dist-web을 빌드해 GitHub Pages에 배포합니다. 모델 파일을 다시 생성하려면 Mac용 설치 후 `.venv/bin/python scripts/web_rig.py`와 `.venv/bin/python scripts/dense_rig.py`를 실행하세요. [MediaPipe 모델](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)과 [런타임](public/MediaPipe-LICENSE.txt)은 사이트와 함께 제공합니다.
 
 ## Mac 설치와 개발
 
@@ -92,6 +94,8 @@ npm test
 기본 메시와 조절 데이터는 public/head.bin에 포함되어 있습니다. 다시 생성하려면 `uv pip install embreex==4.4.0.post1` 설치 후 `.venv/bin/python scripts/prepare.py`와 `npm run build`를 실행하세요.
 
 ## 구현과 출처
+
+- 웹의 정밀 맞춤에 포함된 glr-head-v4.tflite는 Google GLR v4의 glr_head_small 원본이며 dense.json은 같은 모델의 메타데이터와 GNM Head에서 파생한 정점 번호를 담습니다. Google GLR, GNM, LiteRT.js에는 [Apache 2.0](public/GNM-LICENSE.txt)이 적용됩니다.
 
 - [Google GNM](https://github.com/google/GNM/tree/69a73d4e70c0daacdb2af9e71cc8e52260868781)과 [GNM Prediction](https://google.github.io/GNM/prediction/)을 사용합니다. [GLR](https://huggingface.co/google/glr-v4)로 얼굴을 검출하고 [GMR](https://huggingface.co/google/gmr-v4)로 [GNM Head v4](https://huggingface.co/google/gnm-v4) 계수를 추정합니다. fitting.py에서 보이는 피부의 기준점을 사진에 다시 투영하여 위치 오차를 줄입니다.
 - public/head.bin은 GNM Head에서 투명한 각막 표면을 제외하고 음영과 편집용 변위를 추가한 파생 데이터입니다. 형태 슬라이더 25개는 앱에서 정의한 국소 변형이며 표정 6개는 GNM 표정 기저에서 계산했습니다. 사진을 올리면 추정한 원본 표정 조절 항목이 추가됩니다.
