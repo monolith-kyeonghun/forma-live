@@ -43,6 +43,8 @@ struct FaceSurface {
   var tone: SIMD4<Float>
   var views: Int
   var usedDepth: Bool
+  var appearance = Appearance()
+  var eyePixels = [SIMD2<Float>]()
 }
 
 // The sensor and model see exactly the same 448 px crop. Z is optical-axis
@@ -359,9 +361,21 @@ final class Reconstruction {
   ) -> FaceSurface {
     var uv = [SIMD4<Float>](repeating: .zero, count: points.count)
     var tone = SIMD4<Float>(0.48, 0.29, 0.20, 1)
+    let r = pose.rotation
+    let scale = exp(pose.logScale)
+    // Project the eye centers even when the user opts out of the face texture.
+    // These coordinates register the larger hair crop without using a second tracker.
+    let eyes = [-31.0, 31.0].map { x -> SIMD2<Float> in
+      let key = SIMD3(x, 303.0, 111.0)
+      let id = map.vertices.min {
+        simd_distance_squared(base[$0], key) < simd_distance_squared(base[$1], key)
+      }!
+      let p = key + points[id] - base[id]
+      let q = r * (p - Self.pivot)
+      let offset = (pose.offset - view.center) / scale + SIMD2(q.x, -q.y)
+      return SIMD2<Float>(view.center + offset * (view.focal / max(20, view.focal / scale - q.z)))
+    }
     if rgba.count == 448 * 448 * 4 {
-      let r = pose.rotation
-      let scale = exp(pose.logScale)
       var samples = [[UInt8]](repeating: [], count: 3)
       for (i, p) in points.enumerated() {
         let q = r * (p + view.expression[i] - Self.pivot)
@@ -379,9 +393,9 @@ final class Reconstruction {
         let core = base[i].z > 101 && x < 45 && y > 209 && y < 322
         let w = max(0, min(core ? 1 : border, min(u, 1 - u, v, 1 - v) * 18, 1))
         uv[i] = [Float(u), Float(v), Float(w * w * (3 - 2 * w)), 0]
-        if x > 25 && x < 47 && y > 252 && y < 286 && w > 0.8 {
+        if x > 22 && x < 46 && y > 247 && y < 280 && w > 0.8 {
           let start = 4 * (Int(pixel.y) * 448 + Int(pixel.x))
-          for j in 0..<3 { samples[j].append(rgba[start + j]) }
+          if rgba[start + 3] > 200 { for j in 0..<3 { samples[j].append(rgba[start + j]) } }
         }
       }
       for j in 0..<3 where !samples[j].isEmpty {
@@ -394,6 +408,6 @@ final class Reconstruction {
     }
     return FaceSurface(
       vertices: points.map { SIMD4(SIMD3<Float>($0), 0) }, uv: uv,
-      rgba: rgba, tone: tone, views: views, usedDepth: usedDepth)
+      rgba: rgba, tone: tone, views: views, usedDepth: usedDepth, eyePixels: eyes)
   }
 }

@@ -26,6 +26,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
   @Published private(set) var surface: FaceSurface?
   @Published var showColor = false
   @Published var wantsColor = true
+  @Published var style = StyleChoice()
   private var scanner: FaceScan?
   private var step = 0
   private var steady = 0
@@ -154,6 +155,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
 
   func restore() {
     stop()
+    style = StyleChoice()
     surface = nil
     showColor = false
     imported = nil
@@ -193,6 +195,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
       return
     }
     endScan()
+    style = StyleChoice()
     surface = nil
     showColor = false
     imported = points
@@ -274,6 +277,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
 
   func basicFit() {
     endScan()
+    style = StyleChoice()
     surface = nil
     showColor = false
     fit = nil
@@ -318,7 +322,8 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
     hint("잠시 그대로 계세요")
     guard steady >= 8 else { return }
     if Self.hasTrueDepth, frame.capturedDepthData == nil, steady < 25 { return }
-    guard let sample = ScanFrame.capture(frame, anchor, signal, context) else {
+    guard let sample = ScanFrame.capture(frame, anchor, signal, context, includeHair: step == 0)
+    else {
       steady = 0
       hint("얼굴을 화면 중앙에 맞춰 주세요")
       return
@@ -353,6 +358,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
   }
 
   func applyScan(_ face: FaceSurface) {
+    if face.views == 1 { style = StyleChoice() }
     surface = face
     showColor = !face.rgba.isEmpty
     wire = false

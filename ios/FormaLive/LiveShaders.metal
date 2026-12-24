@@ -108,8 +108,8 @@ fragment half4 clay(Vertex v [[stage_in]], constant Pose &pose [[buffer(0)]],
     float3 color=(pose.color.rgb*light+spec)*pow(max(.01f,v.ao),1.7f);
     if (pose.color.a < -0.5) {
         constexpr sampler sample(coord::normalized, address::clamp_to_edge, filter::linear);
-        float3 pigment = photo.sample(sample, v.uv.xy).rgb;
-        float3 skin = mix(pose.color.rgb, pigment, saturate(v.uv.z));
+        float4 source = photo.sample(sample, v.uv.xy);
+        float3 skin = mix(pose.color.rgb, source.rgb, saturate(v.uv.z)*source.a);
         if (v.uv.z < -1.5) skin = float3(.78,.73,.65);
         else if (v.uv.z < -.5) skin = float3(.18,.038,.032);
         float mixLight = v.uv.z < 0 ? .8 : mix(.55,.18,saturate(v.uv.z));
@@ -120,4 +120,61 @@ fragment half4 clay(Vertex v [[stage_in]], constant Pose &pose [[buffer(0)]],
 }
 fragment half4 lattice(Vertex v [[stage_in]]) {
     return half4(.48h,.42h,.95h,1.h);
+}
+
+// Rigid accessories share the head pivot, mirrored camera and depth buffer.
+// Expression blend shapes never stretch a hinge or make the hairline blink.
+struct StyleVertex {
+    float4 point;
+    float4 normal;
+    float4 color;
+    float4 detail;
+};
+
+struct StyleVarying {
+    float4 clip [[position]];
+    float3 normal;
+    float3 pigment;
+    float4 detail;
+    float material;
+};
+
+vertex StyleVarying ornaments(uint id [[vertex_id]],
+                              device const StyleVertex *mesh [[buffer(0)]],
+                              constant Pose &pose [[buffer(3)]]) {
+    StyleVertex s = mesh[id];
+    float3 pivot = float3(0,210,17.55);
+    float3 world = (pose.rotation*float4(s.point.xyz-pivot,0)).xyz + pivot;
+    float3 p = (pose.view*float4(world-float3(0,237,26),0)).xyz + pose.translation.xyz;
+    float3 normal = (pose.view * pose.rotation * s.normal).xyz;
+    return {float4(p.xy*pose.projection.xy, .5-p.z/900.,1), normal, s.color.rgb, s.detail, s.point.w};
+}
+
+fragment half4 finishStyle(StyleVarying v [[stage_in]]) {
+    float3 n = normalize(v.normal);
+    float3 light = normalize(float3(-.58,.82,.67));
+    float3 halfDir = normalize(light+float3(0,0,1));
+    float diffuse = soft(dot(n,light),.25);
+    float rim = pow(1-saturate(n.z),3.f);
+    float3 color = v.pigment;
+    if (v.material < .5) {
+        if (n.z < -.08) return half4(half3(color*.39),1);
+        float u = v.detail.x, t = v.detail.y;
+        float strand = u*59 + sin(t*11+u)*.64;
+        float stripe = 1+.12*sin(strand)+.072*cos(strand*2.71);
+        float sheen = pow(saturate(dot(n,halfDir)),12.f)*.046;
+        float back = pow(saturate(dot(n,normalize(float3(.8,.72,-.6)))),3.f)*.10;
+        color = color*(.43+.83*diffuse)*stripe;
+        color += (sheen*stripe+back+.027*rim)*float3(.94,.92,1);
+        color *= (1-.28*v.detail.z*v.detail.z);
+        return half4(half3(color),1);
+    }
+    if (v.material < 1.5) {
+        float spec = pow(saturate(dot(halfDir,n)),50.f)*.42;
+        color = color*(.51+.95*diffuse) + spec + rim*.043;
+        return half4(half3(color),1);
+    }
+    float glint = smoothstep(.06,.13,n.y)*.11 + rim*.4;
+    bool dark = v.material>2.5;
+    return half4(half3(dark ? color*.64+glint : float3(.62,.74,.91)),half(dark ? .89 : .035+glint));
 }

@@ -12,7 +12,10 @@
 		DAFECAFE000000000000000E /* shape.bin in Resources */ = {isa = PBXBuildFile; fileRef = DAFECAFE0000000000000018 /* shape.bin */; };
 		DAFECAFE000000000000000D /* dense.json in Resources */ = {isa = PBXBuildFile; fileRef = DAFECAFE0000000000000017 /* dense.json */; };
 		DAFECAFE000000000000000C /* glr-head-v4.tflite in Resources */ = {isa = PBXBuildFile; fileRef = DAFECAFE0000000000000016 /* glr-head-v4.tflite */; };
+		A041DF02000000000000000C /* SelfieMulticlass.tflite in Resources */ = {isa = PBXBuildFile; fileRef = A041DF020000000000000016 /* SelfieMulticlass.tflite */; };
 		DAFECAFE000000000000000B /* Reconstruction.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAFECAFE0000000000000015 /* Reconstruction.swift */; };
+		A041DF01000000000000000B /* Accessories.swift in Sources */ = {isa = PBXBuildFile; fileRef = A041DF010000000000000015 /* Accessories.swift */; };
+		A041DF00000000000000000B /* Appearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = A041DF000000000000000015 /* Appearance.swift */; };
 		DAFECAFE000000000000000A /* FaceScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAFECAFE0000000000000014 /* FaceScan.swift */; };
 		1DEEEE015E2859D46B01E561 /* Tracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 598A4E7EB837F2244819F9C3 /* Tracker.swift */; };
 		23D32F642A26106A0AF146E5 /* FaceRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 948522DE9B8A78691083FF97 /* FaceRig.swift */; };
@@ -31,7 +34,10 @@
 		DAFECAFE0000000000000018 /* shape.bin */ = {isa = PBXFileReference; name = "shape.bin"; path = "../../src/web/data/shape.bin"; lastKnownFileType = file; sourceTree = "<group>"; };
 		DAFECAFE0000000000000017 /* dense.json */ = {isa = PBXFileReference; name = "dense.json"; path = "../../src/web/data/dense.json"; lastKnownFileType = text.json; sourceTree = "<group>"; };
 		DAFECAFE0000000000000016 /* glr-head-v4.tflite */ = {isa = PBXFileReference; name = "glr-head-v4.tflite"; path = "../../src/web/data/glr-head-v4.tflite"; lastKnownFileType = file; sourceTree = "<group>"; };
+		A041DF020000000000000016 /* SelfieMulticlass.tflite */ = {isa = PBXFileReference; name = "SelfieMulticlass.tflite"; path = "Resources/SelfieMulticlass.tflite"; lastKnownFileType = file; sourceTree = "<group>"; };
 		DAFECAFE0000000000000015 /* Reconstruction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reconstruction.swift; sourceTree = "<group>"; };
+		A041DF010000000000000015 /* Accessories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Accessories.swift; sourceTree = "<group>"; };
+		A041DF000000000000000015 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		DAFECAFE0000000000000014 /* FaceScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FaceScan.swift; sourceTree = "<group>"; };
 		04D6F293955047219B12216E /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0FF8C1B6DB1737CC82CB8BC1 /* LiveRig.bin */ = {isa = PBXFileReference; includeInIndex = 1; name = LiveRig.bin; path = Resources/LiveRig.bin; sourceTree = "<group>"; };
@@ -92,7 +98,10 @@
 				DAFECAFE0000000000000018 /* shape.bin */,
 				DAFECAFE0000000000000017 /* dense.json */,
 				DAFECAFE0000000000000016 /* glr-head-v4.tflite */,
+				A041DF020000000000000016 /* SelfieMulticlass.tflite */,
 				DAFECAFE0000000000000015 /* Reconstruction.swift */,
+				A041DF010000000000000015 /* Accessories.swift */,
+				A041DF000000000000000015 /* Appearance.swift */,
 				DAFECAFE0000000000000014 /* FaceScan.swift */,
 				948522DE9B8A78691083FF97 /* FaceRig.swift */,
 				E3A47D5D21A733A954C729F3 /* LiveShaders.metal */,
@@ -183,6 +192,7 @@
 				DAFECAFE000000000000000E /* shape.bin in Resources */,
 				DAFECAFE000000000000000D /* dense.json in Resources */,
 				DAFECAFE000000000000000C /* glr-head-v4.tflite in Resources */,
+				A041DF02000000000000000C /* SelfieMulticlass.tflite in Resources */,
 				EF06683CB13169FB85FD3E31 /* LiveRig.json in Resources */,
 				588C004F1FDC865BADDF4B40 /* GNM-LICENSE.txt in Resources */,
 			);
@@ -197,6 +207,8 @@
 			files = (
 				41BAA861B24AA0C68C14D4D9 /* App.swift in Sources */,
 				DAFECAFE000000000000000B /* Reconstruction.swift in Sources */,
+				A041DF01000000000000000B /* Accessories.swift in Sources */,
+				A041DF00000000000000000B /* Appearance.swift in Sources */,
 				DAFECAFE000000000000000A /* FaceScan.swift in Sources */,
 				23D32F642A26106A0AF146E5 /* FaceRig.swift in Sources */,
 				B501CC7076E7594A983924DB /* LiveShaders.metal in Sources */,
@@ -231,14 +243,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FormaLive/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.formalive.gnm.studio;
 				OTHER_SWIFT_FLAGS = "$(inherited) -Xcc -DACCELERATE_NEW_LAPACK";
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
@@ -374,14 +386,14 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FormaLive/Info.plist;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.formalive.gnm.studio;
 				OTHER_SWIFT_FLAGS = "$(inherited) -Xcc -DACCELERATE_NEW_LAPACK";
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;

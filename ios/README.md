@@ -15,9 +15,17 @@
 1. **카메라 시작 → 정밀 맞춤 → 맞춤 시작**을 누르세요. 정면의 피부색과 눈썹, 입술 등을 표시하려면 **정면에서 잡은 얼굴색 입히기**를 켜 두세요.
 2. 밝은 곳에서 카메라를 눈높이에 놓고 눈을 뜬 채 입을 편하게 다물어 주세요. 정면에서 시작해 안내에 따라 고개를 한쪽으로 약 25°, 다음엔 반대쪽으로 돌리세요. 안내가 바뀔 때까지 각 자세를 유지하세요.
 3. **3방향**이 표시되면 완료입니다. 중간에 **여기까지**를 누르면 현재까지 맞춘 얼굴형이 적용됩니다. **얼굴색**으로 색상 표시를 전환할 수 있습니다.
-4. **다시 정밀 맞춤**으로 재측정하거나 **더 보기 → 기본 맞춤 다시 하기**로 정밀 결과를 지우세요. 가져온 얼굴을 사용 중이라면 먼저 **더 보기 → 기본 얼굴로 돌아가기**를 선택하세요.
+4. **다시 맞춤**으로 재측정하거나 **더 보기 → 기본 맞춤 다시 하기**로 정밀 결과를 지우세요. 가져온 얼굴을 사용 중이라면 먼저 **더 보기 → 기본 얼굴로 돌아가기**를 선택하세요.
 
 **정밀 맞춤**은 전면 영상을 사용했다는 표시입니다. 전면 TrueDepth 카메라가 없어도 ARKit 얼굴 추적이 가능하면 쓸 수 있습니다. **TrueDepth**는 실제 깊이 측정값이 얼굴형에 반영된 경우에만 표시됩니다. 깊이가 충분히 잡히지 않으면 영상으로 맞춥니다. 얼굴색은 정면에서 보인 부분만 표현하며 안경과 머리카락이 가리는 부분에도 영향을 받습니다.
+
+## 머리와 안경 맞추기
+
+**카메라 시작 → 정밀 맞춤 → 맞춤 시작**을 누르고 정수리와 양옆 머리가 화면에 들어오도록 서세요. 안경을 쓴 채 정면을 보세요. 정면을 분석할 때 머리와 안경을 한 번 맞춥니다. 얼굴색 입히기를 꺼도 작동합니다. 머리 스타일이나 착용 상태를 바꿨다면 **다시 맞춤**으로 새로 인식하세요.
+
+- **헤어·안경 → 헤어**에서 자동 인식한 길이와 앞머리, 색을 확인하고 머리 모양과 볼륨을 바꿀 수 있습니다. 스타일 목록은 가로로 넘기세요.
+- **헤어·안경 → 안경**에서 둥근 테, 사각 테, 선글라스 중 선택하고 색과 크기, 높이를 조절하세요. **없음**은 해당 부위를 숨기고 **자동**은 인식 결과로 돌아갑니다. 패널의 **초기화**는 두 부위의 수동 변경을 지웁니다.
+- 모자나 헤드폰, 얇고 반사되는 테는 잘못 인식할 수 있습니다. 뒷머리와 화면을 벗어난 길이는 추정하며, 가려진 눈과 피부는 복원하지 않습니다. 진한 테가 얼굴색에 남을 때는 **얼굴색**을 꺼 보세요.
 
 ## 사진에서 만든 얼굴 사용
 
@@ -34,16 +42,18 @@
 
 정밀 맞춤은 [Google GLR v4](https://huggingface.co/google/glr-v4)의 얼굴 특징점 525개를 후보로 사용합니다. 각 방향의 카메라 자세와 표정의 영향을 분리해 GNM 얼굴형 계수 80개를 추정합니다. [ARFrame.capturedDepthData](https://developer.apple.com/documentation/arkit/arframe/captureddepthdata)가 있으면 시간차가 작은 절대 깊이값만 선별하고 주변 픽셀과의 거리 차이 및 얼굴형과의 일치도를 확인합니다. 센서 오차와 가려진 부위가 있어 실측용으로 사용할 수 없습니다. 정밀 맞춤 결과와 얼굴색은 종료 버튼을 눌러도 앱 메모리에 남아 편집할 수 있습니다. 기본 얼굴로 돌아가거나 앱 프로세스를 종료하면 지워집니다.
 
+정면 단계에서만 더 넓은 카메라 영역에 [MediaPipe SelfieMulticlass](https://developers.google.com/edge/mediapipe/solutions/vision/image_segmenter#multi-class_selfie_segmentation_model)를 적용합니다. 눈 사이 거리를 기준으로 머리 영역의 이마선과 길이를 측정하고 양쪽 눈 주변의 액세서리 영역에 테를 맞춥니다. 앱은 이 값으로 3D 머리카락과 안경을 생성합니다. 모델은 [Google 배포 파일](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite)을 이름만 바꿔 포함했으며 [모델 카드](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Multiclass%20Segmentation.pdf)에 따라 Apache 2.0 라이선스가 적용됩니다.
+
 ## 개발 및 검증
 
 [FormaLive.xcodeproj](FormaLive.xcodeproj)를 열어 FormaLive 스킴을 선택합니다. iOS 17 이상, ARKit 얼굴 추적을 지원하는 iPhone이 필요합니다. 기기에 다시 설치하려면 Signing & Capabilities에서 해당 팀을 선택하세요. 저장소에 개발자 인증서나 기기 ID를 포함하지 않았습니다. Swift Package Manager가 [LiteRT Swift](https://github.com/google-ai-edge/LiteRT-Swift) 2.5.0을 받습니다. 모델과 얼굴형 데이터는 저장소의 `src/web/data`를 공유하며 앱 설치 후에는 네트워크가 필요하지 않습니다.
 
-Apple Silicon Mac에서 시뮬레이터를 부팅한 뒤 저장소 루트에서 다음 명령을 실행하세요. ARKit의 실제 키, 편집 변형, Metal 버퍼와 합성 데이터 기반의 깊이 보정, 깊이 오류 처리, 중복 방향 거부를 검사합니다.
+Apple Silicon Mac에서 시뮬레이터를 부팅한 뒤 저장소 루트에서 다음 명령을 실행하세요. ARKit의 실제 키, 편집 변형, Metal 버퍼와 합성 데이터 기반의 깊이 보정, 깊이 오류 처리, 중복 방향 거부, 안경 인식과 20개 머리·안경 조합을 검사합니다.
 
 ```sh
 bash ios/Tests/verify.sh
 ```
 
-시뮬레이터에서 앱의 데이터 컨테이너 `tmp`에 정면과 양옆의 합성 테스트 이미지 `center.png`, `left.png`, `right.png`를 놓고 실행 인수 `-ScanTest`를 전달하면 모델 실행부터 화면 표시까지 확인할 수 있습니다. `-ScanGuide`는 안내 창을 엽니다. 실기기 빌드에는 이 테스트 경로가 포함되지 않습니다.
+시뮬레이터에서 앱의 데이터 컨테이너 `tmp`에 정면과 양옆의 합성 테스트 이미지 `center.png`, `left.png`, `right.png`를 놓고 실행 인수 `-ScanTest`를 전달하면 모델 실행부터 화면 표시까지 확인할 수 있습니다. `-ScanGuide`는 안내 창을 엽니다. 정면 한 장만 검사할 때는 `-ScanTest -PortraitTest`를 사용하세요. `-Style`과 `-Side`는 각각 조절 패널과 측면 시점을 확인할 때 사용합니다. 실기기 빌드에는 이 테스트 경로가 포함되지 않습니다.
 
 LiveRig.bin은 배포용 앱에 포함됩니다. 다시 만들 때는 프로젝트의 Python 환경과 GNM 소스를 준비한 다음 `.venv/bin/python scripts/ios_rig.py`를 실행합니다. [Google GNM](https://github.com/google/GNM) OpenXR v4의 표정 변위를 ARKit 이름에 맞게 조합하고 기존 웹 편집기 데이터와 함께 GPU용으로 변환합니다. [Apache 2.0 라이선스](FormaLive/Resources/GNM-LICENSE.txt)가 적용됩니다.

@@ -38,6 +38,9 @@ struct ScanFrame {
   var center: SIMD2<Double>
   var weights: [String: Float]
   var depth: DepthSamples?
+  var portrait: [UInt8]?
+  // GLR needs a tight facial crop. Hair needs room above the forehead and at the shoulders.
+  static let margin = SIMD3<Float>(0.756, 54.656, 68)
 
   static func render(_ image: CIImage, toCrop: CGAffineTransform, context: CIContext) -> [UInt8] {
     // The first memory row is the top of the GLR input, i.e. crop coordinate y=0.
@@ -55,7 +58,8 @@ struct ScanFrame {
   }
 
   static func capture(
-    _ frame: ARFrame, _ anchor: ARFaceAnchor, _ signal: Signal, _ context: CIContext
+    _ frame: ARFrame, _ anchor: ARFaceAnchor, _ signal: Signal, _ context: CIContext,
+    includeHair: Bool
   ) -> Self? {
     let camera = frame.camera
     let raw = camera.imageResolution
@@ -85,10 +89,15 @@ struct ScanFrame {
     let c = principal.applying(crop)
     guard c.x.isFinite, c.y.isFinite, scale.isFinite else { return nil }
     let image = CIImage(cvPixelBuffer: frame.capturedImage)
+    let wide = sensorToCrop.concatenating(
+      CGAffineTransform(
+        a: CGFloat(margin.x), b: 0, c: 0, d: CGFloat(margin.x), tx: CGFloat(margin.y),
+        ty: CGFloat(margin.z)))
     return Self(
       pixels: render(image, toCrop: sensorToCrop, context: context),
       focal: focal * scale, center: [c.x, c.y], weights: signal.weights,
-      depth: DepthSamples(frame: frame, cropToSensor: sensorToCrop.inverted()))
+      depth: DepthSamples(frame: frame, cropToSensor: sensorToCrop.inverted()),
+      portrait: includeHair ? render(image, toCrop: wide, context: context) : nil)
   }
 }
 
@@ -97,6 +106,39 @@ final class FaceScan {
   private var solver: Reconstruction?
   private var front = [UInt8]()
   private var views = [FaceObservation]()
+  private var appearance = Appearance()
+  private var tone: SIMD4<Float>?
+
+  private func segment(_ frame: ScanFrame, eyes: [SIMD2<Float>]) throws -> PortraitMask? {
+    guard let path = Bundle.main.path(forResource: "SelfieMulticlass", ofType: "tflite"),
+      let environment = model?.environment
+    else { return nil }
+    let net = try CompiledModel(filePath: path, environment: environment)
+    let pixels = frame.portrait ?? frame.pixels
+    var input = [Float](repeating: 0, count: 256 * 256 * 3)
+    for y in 0..<256 {
+      for x in 0..<256 {
+        let i = 4 * ((y * 448 + 224) / 256 * 448 + (x * 448 + 224) / 256)
+        for j in 0..<3 { input[3 * (256 * y + x) + j] = Float(pixels[i + j]) / 127.5 - 1 }
+      }
+    }
+    let buffers = try net.createInputBuffers()
+    guard let first = buffers.first else { return nil }
+    try first.write(input)
+    guard let output = try net.run(inputs: buffers).first else { return nil }
+    let scores: [Float] = try output.read()
+    guard scores.count == 256 * 256 * 6 else { return nil }
+    var labels = [UInt8](repeating: 0, count: 256 * 256)
+    for i in labels.indices {
+      var best = 0
+      for j in 1..<6 where scores[6 * i + j] > scores[6 * i + best] { best = j }
+      labels[i] = UInt8(best)
+    }
+    return PortraitMask(
+      labels: labels, pixels: pixels, eyes: eyes,
+      crop: frame.portrait == nil ? SIMD3(1, 0, 0) : ScanFrame.margin)
+  }
+
   let useColor: Bool
   init(useColor: Bool) { self.useColor = useColor }
 
@@ -133,9 +175,16 @@ final class FaceScan {
       expression: solver.motion(frame.weights), focal: frame.focal, center: frame.center)
     let colors = views.isEmpty && useColor ? frame.pixels : front
     let next = views + [candidate]
-    let result = try solver.fit(next, color: colors)
+    var result = try solver.fit(next, color: colors)
+    if views.isEmpty, let mask = try? segment(frame, eyes: result.eyePixels) {
+      appearance = mask.identify()
+      result.rgba = mask.clean(colors, look: appearance)
+      tone = mask.skinTone()
+    }
+    result.appearance = appearance
+    if let tone { result.tone = tone }
     views = next
-    front = colors
+    front = result.rgba
     return result
   }
 }
@@ -150,7 +199,8 @@ final class FaceScan {
       let scan = FaceScan(useColor: true)
       DispatchQueue.global(qos: .userInitiated).async {
         do {
-          for name in ["center", "left", "right"] {
+          let single = ProcessInfo.processInfo.arguments.contains("-PortraitTest")
+          for name in (single ? ["center"] : ["center", "left", "right"]) {
             guard let image = CIImage(contentsOf: path.appendingPathComponent(name + ".png")) else {
               throw ScanError.resources
             }
@@ -161,12 +211,20 @@ final class FaceScan {
               a: w * scale, b: 0, c: 0, d: h * scale, tx: 224 - w * scale / 2,
               ty: 224 - h * scale / 2)
             let pixels = ScanFrame.render(image, toCrop: transform, context: scene)
-            let view = ScanFrame(
+            var view = ScanFrame(
               pixels: pixels, focal: hypot(w, h) * scale * 0.866, center: [224, 224], weights: [:])
+            if single {
+              let m = ScanFrame.margin
+              let extra = CGAffineTransform(
+                a: CGFloat(m.x), b: 0, c: 0, d: CGFloat(m.x), tx: CGFloat(m.y), ty: CGFloat(m.z))
+              view.portrait = ScanFrame.render(
+                image, toCrop: transform.concatenating(extra), context: scene)
+            }
             let face = try scan.measure(view)
             print(
               "Forma test views=\(face.views), points=\(face.vertices.count), depth=\(face.usedDepth)"
             )
+            print("Portrait test", face.appearance)
             DispatchQueue.main.async { self.applyScan(face) }
           }
         } catch {

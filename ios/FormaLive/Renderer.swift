@@ -39,6 +39,10 @@ final class Renderer: NSObject, MTKViewDelegate {
   private var depth: MTLDepthStencilState!
   private var skin: MTLRenderPipelineState!
   private var wire: MTLRenderPipelineState!
+  private var overlay: MTLRenderPipelineState!
+  private var styleVertices, styleIndices: MTLBuffer?
+  private var lastStyle: StyleChoice?
+  private var topMargin: Float = 0
   private var deform: MTLComputePipelineState!
   private var personalize: MTLComputePipelineState!
   private var loaded = -1
@@ -92,6 +96,14 @@ final class Renderer: NSObject, MTKViewDelegate {
     skin = try device.makeRenderPipelineState(descriptor: pipeline)
     pipeline.fragmentFunction = library.makeFunction(name: "lattice")
     wire = try device.makeRenderPipelineState(descriptor: pipeline)
+    pipeline.vertexFunction = library.makeFunction(name: "ornaments")
+    pipeline.fragmentFunction = library.makeFunction(name: "finishStyle")
+    pipeline.colorAttachments[0].isBlendingEnabled = true
+    pipeline.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
+    pipeline.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+    pipeline.colorAttachments[0].sourceAlphaBlendFactor = .one
+    pipeline.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+    overlay = try device.makeRenderPipelineState(descriptor: pipeline)
     deform = try device.makeComputePipelineState(function: library.makeFunction(name: "deform")!)
     personalize = try device.makeComputePipelineState(
       function: library.makeFunction(name: "personalize")!)
@@ -157,11 +169,35 @@ final class Renderer: NSObject, MTKViewDelegate {
     loaded = tracker.revision
   }
 
+  private func rebuildStyle() {
+    let selected = (tracker.surface?.appearance ?? Appearance()).applying(tracker.style)
+    let geometry = Accessories(selected, head: tracker.surface?.vertices ?? tracker.imported)
+    lastStyle = tracker.style
+    needsDraw = true
+    topMargin = 0
+    styleVertices = nil
+    styleIndices = nil
+    guard !geometry.indices.isEmpty else { return }
+    let device = queue.device
+    styleVertices = device.makeBuffer(
+      bytes: geometry.vertices,
+      length: MemoryLayout<StyleVertex>.stride * geometry.vertices.count,
+      options: .storageModeShared)
+    styleIndices = device.makeBuffer(
+      bytes: geometry.indices,
+      length: 4 * geometry.indices.count, options: .storageModeShared)
+    if selected.hair != .none {
+      let highest = geometry.vertices.reduce(Float(0)) { max($0, $1.point.y) }
+      topMargin = max(4, (highest - 414) * 0.65)
+    }
+  }
+
   func draw(in view: MTKView) {
     let size = view.drawableSize
     guard size.width > 0, size.height > 0 else { return }
+    if tracker.revision != loaded || tracker.style != lastStyle { rebuildStyle() }
     let signal = tracker.signal()
-    let scale = tracker.zoom / Float(max(202, 163 * size.height / size.width))
+    let scale = tracker.zoom / max(202 + topMargin, Float(163 * size.height / size.width))
     var pose = Pose()
     pose.view = simd_float4x4(
       simd_quatf(angle: tracker.orbit.y, axis: [1, 0, 0])
@@ -170,6 +206,7 @@ final class Renderer: NSObject, MTKViewDelegate {
       pose.rotation = simd_float4x4(signal.orientation)
       pose.translation = SIMD4<Float>(signal.position, 0)
     }
+    pose.translation.y -= topMargin * 0.82
     // Mirror the entire rendered head, including asymmetric expressions.
     pose.projection = SIMD4(-scale * Float(size.height / size.width), scale, Float(rig.count), 0)
     pose.gaze = signal.gaze * tracker.strength
@@ -232,6 +269,15 @@ final class Renderer: NSObject, MTKViewDelegate {
       render.drawIndexedPrimitives(
         type: .line, indexCount: edges.length / 2, indexType: .uint16, indexBuffer: edges,
         indexBufferOffset: 0)
+    }
+    if let styleVertices, let styleIndices {
+      render.setDepthBias(0, slopeScale: 0, clamp: 0)
+      render.setCullMode(.none)
+      render.setRenderPipelineState(overlay)
+      render.setVertexBuffer(styleVertices, offset: 0, index: 0)
+      render.drawIndexedPrimitives(
+        type: .triangle, indexCount: styleIndices.length / 4,
+        indexType: .uint32, indexBuffer: styleIndices, indexBufferOffset: 0)
     }
     render.endEncoding()
     command.present(drawable)

@@ -41,6 +41,7 @@ struct Studio: View {
   @StateObject private var tracker = Tracker()
   @Environment(\.scenePhase) private var phase
   @State private var editing = false
+  @State private var styling = false
   @State private var showFile = false
   @State private var info = false
   @State private var explainScan = false
@@ -57,7 +58,10 @@ struct Studio: View {
       VStack(spacing: 0) {
         header
         stage
-        if editing {
+        if styling {
+          StylePanel(tracker: tracker) { withAnimation(.snappy) { styling = false } }
+            .frame(height: min(306, proxy.size.height * 0.44))
+        } else if editing {
           Adjustments(tracker: tracker)
             .frame(height: min(proxy.size.height * 0.44, 365))
         } else {
@@ -102,6 +106,8 @@ struct Studio: View {
         if args.contains("-ScanTest") { tracker.testScan() }
         if args.contains("-ScanGuide") { explainScan = true }
         if args.contains("-Wire") { tracker.wire = true }
+        if args.contains("-Style") { styling = true }
+        if args.contains("-Side") { tracker.orbit.x = 0.99 }
         if args.contains("-Edit") { editing = true }
       }
     #endif
@@ -228,10 +234,13 @@ struct Studio: View {
           }.padding(.horizontal, 16).padding(.vertical, 11)
             .background(ink.opacity(0.94), in: Capsule()).frame(maxWidth: .infinity)
         }
-        if !tracker.scanning && !editing
-          && (tracker.canColor || (tracker.cameraOn && !tracker.customized))
-        {
-          HStack {
+        if !tracker.scanning && !editing && !styling {
+          HStack(spacing: 6) {
+            Button {
+              withAnimation(.snappy) { styling = true }
+            } label: {
+              Label("헤어·안경", systemImage: "eyeglasses").foregroundStyle(.white)
+            }.accessibilityLabel("헤어와 안경 조절")
             if tracker.canColor {
               Button {
                 tracker.showColor.toggle()
@@ -246,13 +255,13 @@ struct Studio: View {
               Button {
                 explainScan = true
               } label: {
-                Label(tracker.surface == nil ? "정밀 맞춤" : "다시 정밀 맞춤", systemImage: "viewfinder")
+                Label(tracker.surface == nil ? "정밀 맞춤" : "다시 맞춤", systemImage: "viewfinder")
                   .foregroundStyle(accent)
               }
             }
-          }.buttonStyle(ScanButton())
+          }.buttonStyle(ScanButton()).lineLimit(1).minimumScaleFactor(0.82)
         }
-        if !tracker.scanning {
+        if !tracker.scanning && !styling {
           HStack(spacing: 8) {
             ForEach(shades.indices, id: \.self) { i in
               Button {
@@ -388,12 +397,12 @@ struct Studio: View {
             }.frame(maxWidth: .infinity)
           }
         }
-        Text("카메라를 눈높이에 두고 편하게 입을 다물어 주세요. 안내가 바뀔 때까지 각 자세를 유지하세요.")
+        Text("정수리까지 화면에 담아 주세요. 안경은 그대로 쓰셔도 됩니다. 입을 다물고 안내에 따라 고개를 돌리세요.")
           .font(.subheadline).fixedSize(horizontal: false, vertical: true)
         Label(
           Tracker.hasTrueDepth
-            ? "사용할 수 있는 TrueDepth 깊이값이 있으면 함께 반영합니다."
-            : "이 기기는 전면 깊이 센서가 없어 세 방향의 영상으로 얼굴형을 추정합니다.",
+            ? "가능할 때 TrueDepth 깊이값을 반영합니다. 정면에서 머리와 안경도 함께 맞춥니다."
+            : "세 방향의 영상으로 얼굴형을 추정합니다. 정면에서 머리와 안경도 함께 맞춥니다.",
           systemImage: "camera.viewfinder"
         )
         .font(.footnote).foregroundStyle(muted).frame(maxWidth: .infinity, alignment: .leading)
@@ -426,11 +435,17 @@ struct Studio: View {
           Text(
             "정면과 양옆을 차례로 비춰 주세요. 한 방향만 적용하려면 여기까지를 누르세요. 깊이값이 반영되면 TrueDepth, 영상만 사용하면 정밀 맞춤으로 표시됩니다. 얼굴색은 정면에서 보인 부분만 입힙니다. 더 보기에서 기본 맞춤으로 돌아갈 수 있습니다."
           )
+          Text("헤어와 안경").font(.headline)
+          Text(
+            "정밀 맞춤의 정면 사진에서 머리 모양과 색, 안경을 추정합니다. 헤어·안경에서 직접 바꾸거나 없음을 선택해 숨길 수 있습니다. 뒷머리와 모자, 얇거나 반사되는 테는 정확히 구분하기 어렵습니다. 안경 뒤에 가려진 눈은 재현할 수 없습니다."
+          )
           Text("웹에서 만든 얼굴").font(.headline)
           Text("웹 편집기의 내보내기 메뉴에서 iPhone용 얼굴을 선택한 뒤 .forma 파일을 iPhone으로 옮겨 여세요. 표정은 카메라로 다시 적용합니다.")
           Text("개인정보").font(.headline)
           Text("카메라 영상과 추적 정보는 기기 메모리에서만 처리됩니다. 앱에서 얼굴 영상과 추적 정보를 저장하거나 전송하지 않습니다.")
-          Text("Google GNM OpenXR Head v4 · GLR v4 · LiteRT · Apache 2.0").font(.footnote)
+          Text(
+            "Google GNM OpenXR Head v4 · GLR v4 · MediaPipe SelfieMulticlass · LiteRT · Apache 2.0"
+          ).font(.footnote)
             .foregroundStyle(muted)
           DisclosureGroup("라이선스") {
             Text(
@@ -449,7 +464,7 @@ struct Studio: View {
 private struct ScanButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label.font(.system(size: 13, weight: .semibold))
-      .padding(.horizontal, 14).frame(height: 36)
+      .padding(.horizontal, 11).frame(height: 36)
       .background(ink.opacity(0.9), in: Capsule())
       .overlay(Capsule().stroke(accent.opacity(0.38)))
       .opacity(configuration.isPressed ? 0.6 : 1)
@@ -501,5 +516,116 @@ struct Adjustments: View {
         }
       }.id(group)
     }.padding(.horizontal, 20).padding(.top, 16).background(panel.ignoresSafeArea(edges: .bottom))
+  }
+}
+
+private struct StylePanel: View {
+  @ObservedObject var tracker: Tracker
+  let close: () -> Void
+  @State private var tab = 0
+  private var detected: Appearance { tracker.surface?.appearance ?? Appearance() }
+  private var current: Appearance { detected.applying(tracker.style) }
+  private var hair: Bool { tab == 0 }
+  private var titles: [String] {
+    ["자동"] + (hair ? Haircut.allCases.map(\.rawValue) : Frames.allCases.map(\.rawValue))
+  }
+  private var selection: Int {
+    if hair {
+      return tracker.style.hair.flatMap { Haircut.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+    }
+    return tracker.style.glasses.flatMap { Frames.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+  }
+  private var color: Binding<Int> { hair ? $tracker.style.hairColor : $tracker.style.frameColor }
+  private var colorNames: [String] {
+    hair ? ["자동", "검정", "갈색", "적갈색", "금발", "회색"] : ["자동", "검정", "갈색", "은색", "금색"]
+  }
+  private var colors: [SIMD3<Float>] { hair ? StyleChoice.hairColors : StyleChoice.frameColors }
+  private var info: String {
+    if tracker.surface == nil { return "정밀 맞춤을 하면 머리와 안경을 자동으로 찾습니다." }
+    if !detected.analyzed { return "인식이 어려워요. 아래에서 직접 선택해 주세요." }
+    let part = hair ? detected.hair.rawValue : detected.glasses.rawValue
+    return "자동 인식 · " + (part == "없음" ? (hair ? "머리카락 없음" : "안경 없음") : part)
+  }
+  var body: some View {
+    VStack(spacing: 10) {
+      HStack {
+        Button("초기화") { tracker.style = StyleChoice() }.font(.subheadline)
+        Spacer()
+        Picker("꾸밀 부위", selection: $tab) {
+          Text("헤어").tag(0)
+          Text("안경").tag(1)
+        }.pickerStyle(.segmented).frame(maxWidth: 180)
+        Spacer()
+        Button("완료", action: close).font(.subheadline.bold())
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          Label(info, systemImage: "viewfinder")
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+              ForEach(titles.indices, id: \.self) { i in
+                Button {
+                  if hair {
+                    tracker.style.hair = i == 0 ? nil : Haircut.allCases[i - 1]
+                  } else {
+                    tracker.style.glasses = i == 0 ? nil : Frames.allCases[i - 1]
+                  }
+                } label: {
+                  Text(titles[i]).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selection == i ? ink : .white)
+                    .padding(.horizontal, 13).frame(height: 36)
+                    .background(selection == i ? accent : Color.white.opacity(0.075), in: Capsule())
+                }.accessibilityAddTraits(selection == i ? .isSelected : [])
+              }
+            }
+          }.id(tab)
+          let active = hair ? current.hair != .none : current.glasses != .none
+          Group {
+            HStack(spacing: 11) {
+              Text(hair ? "머리색" : "테 색상").font(.subheadline).frame(width: 57, alignment: .leading)
+              ForEach(colors.indices, id: \.self) { i in
+                let c = colors[i]
+                Button {
+                  color.wrappedValue = i
+                } label: {
+                  ZStack {
+                    Circle().fill(
+                      Color(.sRGBLinear, red: Double(c.x), green: Double(c.y), blue: Double(c.z))
+                    )
+                    .overlay(Circle().stroke(.white.opacity(0.23))).padding(3)
+                    if i == 0 {
+                      Image(systemName: "wand.and.stars").font(.caption.bold()).foregroundStyle(
+                        .white)
+                    }
+                    if color.wrappedValue == i { Circle().stroke(accent, lineWidth: 1.5) }
+                  }.frame(width: 31, height: 31)
+                }.accessibilityLabel(colorNames[i])
+              }
+            }
+            if hair {
+              adjustment("볼륨", $tracker.style.volume, 0.45...1.55, 1)
+            } else {
+              adjustment("테 크기", $tracker.style.frameScale, 0.82...1.17, 1)
+              adjustment("높이", $tracker.style.frameHeight, -9...9, 0)
+            }
+          }.disabled(!active).opacity(active ? 1 : 0.40)
+        }.padding(.vertical, 4)
+      }
+    }.padding(.horizontal, 16).padding(.top, 16).background(panel.ignoresSafeArea(edges: .bottom))
+  }
+  private func adjustment(
+    _ title: String, _ value: Binding<Float>, _ bounds: ClosedRange<Float>, _ initial: Float
+  ) -> some View {
+    HStack {
+      Text(title).font(.subheadline).frame(width: 57, alignment: .leading)
+      Slider(value: value, in: bounds).accessibilityLabel(title)
+      Button(
+        initial == 1
+          ? "\(Int((value.wrappedValue*100).rounded()))%" : "\(Int(value.wrappedValue.rounded()))"
+      ) {
+        value.wrappedValue = initial
+      }.font(.subheadline.monospacedDigit()).frame(width: 48)
+    }
   }
 }

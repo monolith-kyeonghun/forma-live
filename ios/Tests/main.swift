@@ -109,3 +109,43 @@ precondition(sameSide == nil)
 print(
   "Verified multiview fitting, metric depth fusion, invalid depth fallback and duplicate angle rejection"
 )
+
+func testMask(hair: Bool, eyewear: Bool, oneSide: Bool = false) -> PortraitMask {
+  let pixels = [UInt8](repeating: 110, count: 448 * 448 * 4)
+  var labels = [UInt8](repeating: 3, count: 256 * 256)
+  for y in 0..<256 {
+    for x in 0..<256 {
+      let u = (Float(x) + 0.5) * 1.75 - 224
+      let v = 224 - (Float(y) + 0.5) * 1.75
+      if hair && abs(u) < 84 && v > 54 && v < 118 { labels[y * 256 + x] = 1 }
+      let dist = hypot(abs(u) - 33, v)
+      if eyewear && abs(dist - 23) < 1.8 && (!oneSide || u < 0) { labels[y * 256 + x] = 5 }
+    }
+  }
+  return PortraitMask(
+    labels: labels, pixels: pixels, eyes: [[193, 224], [255, 224]], crop: [1, 0, 0])!
+}
+let clear = testMask(hair: false, eyewear: false).identify()
+precondition(clear.hair == .none && clear.glasses == .none)
+precondition(testMask(hair: false, eyewear: true, oneSide: true).identify().glasses == .none)
+let mask = testMask(hair: true, eyewear: true)
+let detected = mask.identify()
+precondition(detected.hair == .short && detected.glasses == .round)
+precondition(mask.clean([], look: detected).isEmpty)
+precondition(MemoryLayout<StyleVertex>.stride == 64)
+for cut in Haircut.allCases {
+  for frame in Frames.allCases {
+    var choice = StyleChoice()
+    choice.hair = cut
+    choice.glasses = frame
+    choice.volume = 1.55
+    choice.frameScale = 1.17
+    let model = Accessories(detected.applying(choice), head: three.vertices)
+    precondition(model.indices.isEmpty == (cut == .none && frame == .none))
+    precondition(model.indices.allSatisfy { $0 < model.vertices.count })
+    precondition(model.indices.count % 3 == 0)
+    precondition(
+      model.vertices.allSatisfy { simd_length($0.point) < 600 && simd_length($0.normal).isFinite })
+  }
+}
+print("Verified hair masks, two-sided frame detection and 20 manual style combinations")
