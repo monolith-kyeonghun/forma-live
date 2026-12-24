@@ -1,0 +1,23 @@
+.venv/
+.local/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.DS_Store
+.pytest_cache/
+
+# Local Xcode state
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# Local exports and signing material
+*.forma
+*.glb
+*.ipa
+*.p12
+*.mobileprovision
+*.xcarchive/
+.env
+.env.*

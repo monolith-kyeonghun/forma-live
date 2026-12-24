@@ -1,0 +1,114 @@
+{
+  "count": 17821,
+  "tracking": [
+    "browDownLeft",
+    "browOuterUpLeft",
+    "cheekSquintLeft",
+    "eyeBlinkLeft",
+    "eyeSquintLeft",
+    "eyeWideLeft",
+    "eyeLookUpLeft",
+    "eyeLookDownLeft",
+    "eyeLookOutLeft",
+    "eyeLookInLeft",
+    "mouthDimpleLeft",
+    "mouthFrownLeft",
+    "mouthLowerDownLeft",
+    "mouthPressLeft",
+    "mouthSmileLeft",
+    "mouthStretchLeft",
+    "mouthUpperUpLeft",
+    "noseSneerLeft",
+    "browDownRight",
+    "browOuterUpRight",
+    "cheekSquintRight",
+    "eyeBlinkRight",
+    "eyeSquintRight",
+    "eyeWideRight",
+    "eyeLookUpRight",
+    "eyeLookDownRight",
+    "eyeLookOutRight",
+    "eyeLookInRight",
+    "mouthDimpleRight",
+    "mouthFrownRight",
+    "mouthLowerDownRight",
+    "mouthPressRight",
+    "mouthSmileRight",
+    "mouthStretchRight",
+    "mouthUpperUpRight",
+    "noseSneerRight",
+    "browInnerUp",
+    "cheekPuff",
+    "jawOpen",
+    "jawLeft",
+    "jawRight",
+    "jawForward",
+    "mouthClose",
+    "mouthFunnel",
+    "mouthLeft",
+    "mouthRight",
+    "mouthPucker",
+    "mouthRollLower",
+    "mouthRollUpper",
+    "mouthShrugLower",
+    "mouthShrugUpper",
+    "tongueOut"
+  ],
+  "sliders": [
+    "width",
+    "length",
+    "forehead",
+    "cheekbone",
+    "cheek",
+    "jaw",
+    "chin",
+    "eyeSize",
+    "eyeDistance",
+    "eyeHeight",
+    "eyeTilt",
+    "eyeDepth",
+    "browBone",
+    "noseLength",
+    "noseWidth",
+    "noseHeight",
+    "bridge",
+    "tip",
+    "nostrils",
+    "mouthWidth",
+    "mouthHeight",
+    "upperLip",
+    "lowerLip",
+    "lipDepth",
+    "corners"
+  ],
+  "blocks": {
+    "base": [
+      0,
+      285136
+    ],
+    "joints": [
+      285136,
+      142568
+    ],
+    "triangles": [
+      427712,
+      202728
+    ],
+    "edges": [
+      630448,
+      135748
+    ],
+    "offsets": [
+      766208,
+      71288
+    ],
+    "pairs": [
+      837504,
+      405456
+    ],
+    "morphs": [
+      1242960,
+      10977736
+    ]
+  }
+}

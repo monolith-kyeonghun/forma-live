@@ -1,0 +1,369 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1DEEEE015E2859D46B01E561 /* Tracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 598A4E7EB837F2244819F9C3 /* Tracker.swift */; };
+		23D32F642A26106A0AF146E5 /* FaceRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 948522DE9B8A78691083FF97 /* FaceRig.swift */; };
+		41BAA861B24AA0C68C14D4D9 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = F98875433A0CA984B7CFB231 /* App.swift */; };
+		588C004F1FDC865BADDF4B40 /* GNM-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 89C912853279BEFFBD9B2644 /* GNM-LICENSE.txt */; };
+		73E4101B2C6BBF614933FDA1 /* LiveRig.bin in Resources */ = {isa = PBXBuildFile; fileRef = 0FF8C1B6DB1737CC82CB8BC1 /* LiveRig.bin */; };
+		B501CC7076E7594A983924DB /* LiveShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = E3A47D5D21A733A954C729F3 /* LiveShaders.metal */; };
+		C867B5B82F0F9D3EAD735DFE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9BE50D65C008073095914DDF /* Foundation.framework */; };
+		DDE54758509F77912E612255 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04D6F293955047219B12216E /* Assets.xcassets */; };
+		E9B78FDF008E40DCB847160F /* Renderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA356F672F7D61C47C4FBEDA /* Renderer.swift */; };
+		EF06683CB13169FB85FD3E31 /* LiveRig.json in Resources */ = {isa = PBXBuildFile; fileRef = 4022AA328F65F1F55F97BC22 /* LiveRig.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		04D6F293955047219B12216E /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		0FF8C1B6DB1737CC82CB8BC1 /* LiveRig.bin */ = {isa = PBXFileReference; includeInIndex = 1; name = LiveRig.bin; path = Resources/LiveRig.bin; sourceTree = "<group>"; };
+		4022AA328F65F1F55F97BC22 /* LiveRig.json */ = {isa = PBXFileReference; includeInIndex = 1; name = LiveRig.json; path = Resources/LiveRig.json; sourceTree = "<group>"; };
+		598A4E7EB837F2244819F9C3 /* Tracker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Tracker.swift; sourceTree = "<group>"; };
+		63BCC6A4F361BB7920969307 /* FormaLive.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FormaLive.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		89C912853279BEFFBD9B2644 /* GNM-LICENSE.txt */ = {isa = PBXFileReference; includeInIndex = 1; name = "GNM-LICENSE.txt"; path = "Resources/GNM-LICENSE.txt"; sourceTree = "<group>"; };
+		948522DE9B8A78691083FF97 /* FaceRig.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FaceRig.swift; sourceTree = "<group>"; };
+		9BE50D65C008073095914DDF /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		ABE61E85E9F2A30DF80376ED /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BA356F672F7D61C47C4FBEDA /* Renderer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Renderer.swift; sourceTree = "<group>"; };
+		E3A47D5D21A733A954C729F3 /* LiveShaders.metal */ = {isa = PBXFileReference; includeInIndex = 1; path = LiveShaders.metal; sourceTree = "<group>"; };
+		F98875433A0CA984B7CFB231 /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		C4A1845A66433BC435189E40 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C867B5B82F0F9D3EAD735DFE /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7ED619D388B07ADE6CC385DB /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				AB43EDF916C0490176983F12 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		AB43EDF916C0490176983F12 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				9BE50D65C008073095914DDF /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		AE010E60DEFDA3D1E0E01713 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				63BCC6A4F361BB7920969307 /* FormaLive.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BEE026F03E694356BEC1243A /* FormaLive */ = {
+			isa = PBXGroup;
+			children = (
+				F98875433A0CA984B7CFB231 /* App.swift */,
+				948522DE9B8A78691083FF97 /* FaceRig.swift */,
+				E3A47D5D21A733A954C729F3 /* LiveShaders.metal */,
+				BA356F672F7D61C47C4FBEDA /* Renderer.swift */,
+				598A4E7EB837F2244819F9C3 /* Tracker.swift */,
+				ABE61E85E9F2A30DF80376ED /* Info.plist */,
+				04D6F293955047219B12216E /* Assets.xcassets */,
+				0FF8C1B6DB1737CC82CB8BC1 /* LiveRig.bin */,
+				4022AA328F65F1F55F97BC22 /* LiveRig.json */,
+				89C912853279BEFFBD9B2644 /* GNM-LICENSE.txt */,
+			);
+			name = FormaLive;
+			path = FormaLive;
+			sourceTree = "<group>";
+		};
+		CBD948B7FA455F81A1BF4F72 = {
+			isa = PBXGroup;
+			children = (
+				AE010E60DEFDA3D1E0E01713 /* Products */,
+				7ED619D388B07ADE6CC385DB /* Frameworks */,
+				BEE026F03E694356BEC1243A /* FormaLive */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		07D664E7F100709EDC944731 /* FormaLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 36091066565A7E0273C5924D /* Build configuration list for PBXNativeTarget "FormaLive" */;
+			buildPhases = (
+				5F93D099315B534BAB4D11AC /* Sources */,
+				C4A1845A66433BC435189E40 /* Frameworks */,
+				E8855624DB401B01D1D22D98 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FormaLive;
+			productName = FormaLive;
+			productReference = 63BCC6A4F361BB7920969307 /* FormaLive.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4E56F06199303FB26D854384 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 614C819252CD4C5E2780DDF5 /* Build configuration list for PBXProject "FormaLive" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = CBD948B7FA455F81A1BF4F72;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = AE010E60DEFDA3D1E0E01713 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				07D664E7F100709EDC944731 /* FormaLive */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E8855624DB401B01D1D22D98 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DDE54758509F77912E612255 /* Assets.xcassets in Resources */,
+				73E4101B2C6BBF614933FDA1 /* LiveRig.bin in Resources */,
+				EF06683CB13169FB85FD3E31 /* LiveRig.json in Resources */,
+				588C004F1FDC865BADDF4B40 /* GNM-LICENSE.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5F93D099315B534BAB4D11AC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				41BAA861B24AA0C68C14D4D9 /* App.swift in Sources */,
+				23D32F642A26106A0AF146E5 /* FaceRig.swift in Sources */,
+				B501CC7076E7594A983924DB /* LiveShaders.metal in Sources */,
+				E9B78FDF008E40DCB847160F /* Renderer.swift in Sources */,
+				1DEEEE015E2859D46B01E561 /* Tracker.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1BC8EA3BCA0DD272362480BD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FormaLive/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.formalive.gnm.studio;
+				PRODUCT_NAME = FormaLive;
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		715C2EFC044DD2ABE4429232 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B58B7B957D6C6F83CEA6F68E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D0F0FA77F2877B1D4E490DB5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = FormaLive/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.formalive.gnm.studio;
+				PRODUCT_NAME = FormaLive;
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		36091066565A7E0273C5924D /* Build configuration list for PBXNativeTarget "FormaLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1BC8EA3BCA0DD272362480BD /* Release */,
+				D0F0FA77F2877B1D4E490DB5 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		614C819252CD4C5E2780DDF5 /* Build configuration list for PBXProject "FormaLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B58B7B957D6C6F83CEA6F68E /* Debug */,
+				715C2EFC044DD2ABE4429232 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 4E56F06199303FB26D854384 /* Project object */;
+}

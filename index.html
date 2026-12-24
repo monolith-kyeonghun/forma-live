@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#17181d" />
+    <title>Forma — GNM 얼굴 편집기</title>
+    <link rel="icon" href="/forma.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img alt="" src="/forma.svg" />Forma</div>
+      <div class="subtitle">GNM Face Studio</div>
+      <div class="actions">
+        <button class="plain" id="undo" title="실행 취소 (⌘Z)" disabled><i data-lucide="undo-2"></i></button>
+        <button class="plain" id="redo" title="다시 실행 (⇧⌘Z)" disabled><i data-lucide="redo-2"></i></button>
+        <span class="divider"></span>
+        <button class="primary" id="upload" title="사진 업로드">
+          <i data-lucide="upload"></i><span>사진 업로드</span>
+        </button>
+        <div class="menu-wrap">
+          <button class="secondary" title="내보내기" id="export" aria-expanded="false">
+            <i data-lucide="download"></i><span>내보내기</span><i data-lucide="chevron-down" class="down"></i>
+          </button>
+          <div class="popup" id="exports" hidden>
+            <button id="glb"><i data-lucide="box"></i>3D 모델 <small>GLB</small></button>
+            <button id="iphone"><i data-lucide="smartphone"></i>iPhone용 얼굴 <small>FORMA</small></button>
+            <button id="png"><i data-lucide="image"></i>현재 화면 <small>PNG</small></button>
+          </div>
+        </div>
+      </div>
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,.heic,.heif"
+        id="file"
+        hidden
+      />
+    </header>
+    <main>
+      <section id="stage" aria-label="3D 얼굴 뷰어">
+        <canvas id="viewport" aria-label="드래그로 회전하고 휠로 확대하거나 축소합니다."></canvas>
+        <div class="model-info">
+          <div class="menu-wrap">
+            <button id="source" aria-expanded="false">
+              <i data-lucide="box"></i><span id="name">기본 모델</span
+              ><i data-lucide="chevron-down" class="down"></i>
+            </button>
+            <div class="popup" id="sources" hidden>
+              <button id="default"><i data-lucide="box"></i>기본 모델</button>
+              <button id="example"><i data-lucide="scan-face"></i>예시 사진으로 체험</button>
+              <button id="replace"><i data-lucide="image-plus"></i>사진 불러오기</button>
+            </div>
+          </div>
+          <button id="reference" hidden title="원본 사진 확대"><img id="photo" alt="원본 사진" /></button>
+        </div>
+        <div class="modes toolbar" aria-label="표시 방식">
+          <button id="solid" title="솔리드" aria-pressed="true"><span class="sphere"></span>솔리드</button>
+          <button id="texture" aria-pressed="false" hidden title="사진을 얼굴 표면에 투영">
+            <i data-lucide="image"></i>사진
+          </button>
+          <button id="wire" aria-pressed="false" title="와이어프레임">
+            <svg viewBox="0 0 22 22">
+              <circle cx="11" cy="11" r="9" />
+              <ellipse cx="11" cy="11" rx="4.5" ry="9" />
+              <ellipse cx="11" cy="11" rx="9" ry="4.5" />
+              <path d="M2 11h18M11 2v18" /></svg
+            >와이어프레임
+          </button>
+        </div>
+        <button id="front" title="정면 보기"><svg id="axis" viewBox="0 0 80 80"></svg></button>
+        <div class="finishes toolbar" aria-label="모델 색상">
+          <button style="--color: #e5e1df" title="석고" aria-pressed="true"></button>
+          <button style="--color: #b5c3d9" title="실버 블루" aria-pressed="false"></button>
+          <button style="--color: #e1a881" title="테라코타" aria-pressed="false"></button>
+          <button style="--color: #ada0dc" title="라벤더" aria-pressed="false"></button>
+        </div>
+        <div class="dock toolbar">
+          <div class="menu-wrap">
+            <button id="angles" title="시점 선택" aria-expanded="false">
+              <i data-lucide="box"></i><i data-lucide="chevron-down" class="down"></i>
+            </button>
+            <div id="views" class="popup" hidden>
+              <button data-angle="0">정면</button><button data-angle="-45">왼쪽 45°</button
+              ><button data-angle="45">오른쪽 45°</button> <button data-angle="-90">왼쪽 측면</button
+              ><button data-angle="90">오른쪽 측면</button><button data-angle="180">후면</button>
+            </div>
+          </div>
+          <span class="divider"></span>
+          <button id="out" title="축소"><i data-lucide="minus"></i></button>
+          <button id="zoom" title="기본 배율">100%</button>
+          <button id="in" title="확대"><i data-lucide="plus"></i></button>
+          <span class="divider"></span>
+          <button id="focus" title="시점 초기화"><i data-lucide="rotate-ccw"></i></button>
+          <button id="expand" title="뷰어 확대"><i data-lucide="maximize"></i></button>
+        </div>
+        <div class="compare-tag" hidden>원본 모델</div>
+        <div id="busy" role="status">
+          <span class="loader"></span><strong>3D 모델 준비 중</strong><span></span>
+        </div>
+        <div id="drop" hidden><i data-lucide="image-plus"></i>얼굴 사진을 여기에 놓으세요</div>
+      </section>
+      <aside>
+        <div class="panel-title">
+          <h1>얼굴 편집</h1>
+          <button id="reset"><i data-lucide="rotate-ccw"></i>전체 초기화</button>
+        </div>
+        <nav aria-label="조절 부위"></nav>
+        <div id="sliders"></div>
+        <div class="compare-area">
+          <button id="compare" class="secondary" aria-pressed="false">
+            <i data-lucide="square-split-horizontal"></i><span>원본 비교</span><kbd>Space</kbd>
+          </button>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <div class="version"><span></span>GNM Head v4.0</div>
+      <span class="divider"></span>
+      <div class="private"><i data-lucide="lock-keyhole"></i>로컬 처리</div>
+      <div class="tips">
+        <span><i data-lucide="mouse"></i>드래그로 회전</span
+        ><span><i data-lucide="move"></i>우클릭으로 이동</span
+        ><span><i data-lucide="zoom-in"></i>휠로 확대·축소</span>
+      </div>
+      <button id="help" title="사용 방법"><i data-lucide="circle-help"></i>도움말</button>
+    </footer>
+    <dialog id="guide">
+      <button class="close plain" title="닫기"><i data-lucide="x"></i></button>
+      <h2>사진으로 얼굴 만들기</h2>
+      <p>
+        한 사람의 얼굴이 밝고 선명하게 나온 정면 사진을 올리거나 화면에 끌어 놓으세요. 안경이나 머리카락이
+        얼굴을 가리지 않을 때 더 잘 맞습니다.
+      </p>
+      <p>
+        JPG, PNG, WebP, HEIC, AVIF 파일을 최대 25MB까지 지원합니다. 사진은 이 컴퓨터에서만 처리되며 서버에
+        파일로 저장되지 않습니다.
+      </p>
+      <h3>모델 조정</h3>
+      <p>
+        한 장의 사진에서 추정한 얼굴 형상을 무표정으로 보여 줍니다. 표정 탭에서 사진 속 표정을 반영할 수
+        있습니다. 사진 모드는 원본 사진을 얼굴 앞면에 투영합니다. 옆면이나 가려진 부분은 다르게 보일 수
+        있습니다.
+      </p>
+      <p>
+        드래그로 회전하고 우클릭 드래그로 이동하세요. 휠이나 두 손가락으로 확대할 수 있습니다. 화면을 두 번
+        누르면 기본 시점으로 돌아갑니다.
+      </p>
+      <p>
+        슬라이더를 두 번 누르면 해당 값만 초기화됩니다. 스페이스바를 누르고 있으면 편집 전 모델을 볼 수
+        있습니다.
+      </p>
+      <p>
+        새 모델을 불러오거나 새로고침하면 작업이 초기화됩니다. 모델은 GLB로, 사진이 포함된 미리보기는 PNG로
+        저장하세요. GLB에는 사진이 포함되지 않습니다.
+      </p>
+      <p>
+        iPhone용 얼굴로 내보내면 사진과 표정을 제외한 얼굴형을 저장합니다. iPhone에서 .forma 파일을 Forma
+        Live로 열어 실시간으로 표정을 입히세요.
+      </p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
