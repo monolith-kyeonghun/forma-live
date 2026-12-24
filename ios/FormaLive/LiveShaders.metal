@@ -71,12 +71,14 @@ struct Vertex {
     float4 position [[position]];
     float3 normal;
     float ao;
+    float3 uv;
 };
 
 vertex Vertex surface(uint i [[vertex_id]], device const float4 *points [[buffer(0)]],
                       device const uint *offset [[buffer(1)]],
                       device const ushort2 *pairs [[buffer(2)]],
-                      constant Pose &pose [[buffer(3)]]) {
+                      constant Pose &pose [[buffer(3)]],
+                      device const float4 *uv [[buffer(4)]]) {
     float3 p=points[i].xyz;
     float3 n=0;
     for(uint k=offset[i]; k<offset[i+1]; ++k){
@@ -86,11 +88,12 @@ vertex Vertex surface(uint i [[vertex_id]], device const float4 *points [[buffer
     float3 point = (pose.view*float4(p-float3(0,237,26),0)).xyz+pose.translation.xyz;
     float4 clip = float4(point.xy * pose.projection.xy,.5-point.z/900.,1);
     float3 normal = normalize((pose.view*float4(n,0)).xyz);
-    return {clip, normal, points[i].w};
+    return {clip, normal, points[i].w, uv[i].xyz};
 }
 
 float soft(float x, float w){return (x+sqrt(x*x+w*w))*.5;}
-fragment half4 clay(Vertex v [[stage_in]], constant Pose &pose [[buffer(0)]]) {
+fragment half4 clay(Vertex v [[stage_in]], constant Pose &pose [[buffer(0)]],
+                    texture2d<float> photo [[texture(0)]]) {
     float3 N=normalize(v.normal);
     float3 L=normalize(float3(-.66,.84,.63));
     float3 H=normalize(L+float3(0,0,1));
@@ -103,6 +106,15 @@ fragment half4 clay(Vertex v [[stage_in]], constant Pose &pose [[buffer(0)]]) {
     light+=edge*float3(.65,.73,1.)+rim*float3(.11,.13,.19);
     float spec=.072*pow(max(0.f,dot(N,H)),24.f);
     float3 color=(pose.color.rgb*light+spec)*pow(max(.01f,v.ao),1.7f);
+    if (pose.color.a < -0.5) {
+        constexpr sampler sample(coord::normalized, address::clamp_to_edge, filter::linear);
+        float3 pigment = photo.sample(sample, v.uv.xy).rgb;
+        float3 skin = mix(pose.color.rgb, pigment, saturate(v.uv.z));
+        if (v.uv.z < -1.5) skin = float3(.78,.73,.65);
+        else if (v.uv.z < -.5) skin = float3(.18,.038,.032);
+        float mixLight = v.uv.z < 0 ? .8 : mix(.55,.18,saturate(v.uv.z));
+        color = skin * mix(float3(1),light,mixLight)*pow(max(.01f,v.ao),.55f)+spec*.22;
+    }
     if(pose.color.a>0.5) color=float3(.061,.052,.115)*light*v.ao;
     return half4(half3(color),1);
 }

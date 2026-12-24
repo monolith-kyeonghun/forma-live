@@ -22,6 +22,28 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
   @Published var followHead = true
   @Published var customized = false
   @Published var matched = false
+  @Published private(set) var scanHint: String?
+  @Published private(set) var surface: FaceSurface?
+  @Published var showColor = false
+  @Published var wantsColor = true
+  private var scanner: FaceScan?
+  private var step = 0
+  private var steady = 0
+  private var previousYaw: Float = 0
+  private var firstSide: Float = 0
+  private var processing = false
+  private var retryAfter = 0.0
+  private let fitting = DispatchQueue(label: "app.formalive.scan", qos: .userInitiated)
+  var scanning: Bool { scanHint != nil }
+  var partial: Bool { step > 0 }
+  var canColor: Bool { surface?.rgba.isEmpty == false }
+  var shapeName: String {
+    if customized { return "가져온 얼굴" }
+    if let surface {
+      return (surface.usedDepth ? "TrueDepth" : "정밀 맞춤") + " · \(surface.views)방향"
+    }
+    return matched ? "내 얼굴 맞춤" : "GNM Head"
+  }
 
   private let session = ARSession()
   private lazy var context = CIContext(options: [.cacheIntermediates: false])
@@ -43,6 +65,9 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
   var cameraOn: Bool { mode == .live || mode == .searching }
   var running: Bool { cameraOn || mode == .demo }
   var supported: Bool { ARFaceTrackingConfiguration.isSupported }
+  static let hasTrueDepth: Bool = {
+    AVCaptureDevice.default(.builtInTrueDepthCamera, for: .video, position: .front) != nil
+  }()
 
   override init() {
     super.init()
@@ -70,6 +95,13 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
           return
         }
         let config = ARFaceTrackingConfiguration()
+        if Self.hasTrueDepth,
+          let format = ARFaceTrackingConfiguration.supportedVideoFormats.first(where: {
+            $0.captureDeviceType == .builtInTrueDepthCamera && $0.captureDevicePosition == .front
+          })
+        {
+          config.videoFormat = format
+        }
         config.isLightEstimationEnabled = false
         config.maximumNumberOfTrackedFaces = 1
         self.mode = .searching
@@ -102,6 +134,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
 
   func stop(freeze: Bool = false) {
     generation += 1
+    endScan()
     if freeze { frozen = signal() }
     if cameraOn { session.pause() }
     preview = nil
@@ -113,7 +146,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
     orbit = .zero
     zoom = 1
     reference = nil
-    if cameraOn && !customized {
+    if cameraOn && !customized && surface == nil {
       stableFrames = 0
       matched = false
     }
@@ -121,6 +154,8 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
 
   func restore() {
     stop()
+    surface = nil
+    showColor = false
     imported = nil
     fit = nil
     revision += 1
@@ -157,6 +192,9 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
       error = "얼굴 데이터가 손상되었습니다."
       return
     }
+    endScan()
+    surface = nil
+    showColor = false
     imported = points
     fit = nil
     customized = true
@@ -177,6 +215,7 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
     }
     guard let anchor = frame.anchors.compactMap({ $0 as? ARFaceAnchor }).first, anchor.isTracked
     else {
+      steady = 0
       missingFrames += 1
       if missingFrames > 3 {
         filtered.approach(Signal(), dt: dt)
@@ -205,12 +244,121 @@ final class Tracker: NSObject, ObservableObject, ARSessionDelegate {
       target.weights[Signal.channel(key.rawValue)] = value.floatValue
     }
     filtered.approach(target, dt: dt)
-    if !customized && !matched {
+    if let scanner {
+      updateScan(scanner, frame, anchor, m, target)
+    } else if !customized && !matched && surface == nil {
       stableFrames += 1
       if stableFrames == 18 || (stableFrames > 18 && stableFrames % 50 == 0) {
         fitShape(anchor)
       }
     }
+  }
+
+  func beginScan() {
+    guard cameraOn, !customized, !scanning else { return }
+    scanner = FaceScan(useColor: wantsColor)
+    scanHint = "정면을 보고 입을 편하게 다물어 주세요"
+    orbit = .zero
+    zoom = 1
+  }
+
+  func endScan() {
+    scanner = nil
+    scanHint = nil
+    step = 0
+    steady = 0
+    retryAfter = 0
+    processing = false
+    firstSide = 0
+  }
+
+  func basicFit() {
+    endScan()
+    surface = nil
+    showColor = false
+    fit = nil
+    matched = false
+    stableFrames = 0
+    revision += 1
+    center()
+  }
+
+  private func updateScan(
+    _ scan: FaceScan, _ frame: ARFrame, _ anchor: ARFaceAnchor,
+    _ m: simd_float4x4, _ signal: Signal
+  ) {
+    guard !processing, frame.timestamp >= retryAfter else { return }
+    let yaw = atan2(m.columns.2.x, m.columns.2.z)
+    let angle = abs(yaw)
+    let stable = abs(previousYaw - yaw) < 0.045
+    previousYaw = yaw
+    let atSide = (0.30...0.63).contains(angle)
+    let correct = step == 0 ? angle < 0.18 : atSide && (step == 1 || firstSide * yaw < 0)
+    let relaxed =
+      ["eyeBlinkLeft", "eyeBlinkRight", "mouthSmileLeft", "mouthSmileRight", "mouthPucker"]
+      .allSatisfy { signal.weights[$0, default: 0] < 0.42 }
+      && signal.weights["jawOpen", default: 0] < 0.22
+    let prefix = "\(step+1)/3  "
+    func hint(_ message: String) {
+      if scanHint != prefix + message { scanHint = prefix + message }
+    }
+    let distance = -m.columns.3.z
+    if distance < 0.25 || distance > 0.70 {
+      steady = 0
+      hint(distance < 0.25 ? "조금 더 멀리 이동해 주세요" : "조금 더 가까이 와 주세요")
+      return
+    }
+    if !correct || !stable || abs(m.columns.2.y) > 0.33 || abs(m.columns.0.y) > 0.30 || !relaxed {
+      steady = 0
+      let prompts = ["카메라를 눈높이에 두고 정면을 보세요", "한쪽으로 약 25° 돌려 주세요", "반대쪽으로 약 25° 돌려 주세요"]
+      hint(relaxed ? prompts[step] : "눈을 뜨고 입을 편하게 다물어 주세요")
+      return
+    }
+    steady += 1
+    hint("잠시 그대로 계세요")
+    guard steady >= 8 else { return }
+    if Self.hasTrueDepth, frame.capturedDepthData == nil, steady < 25 { return }
+    guard let sample = ScanFrame.capture(frame, anchor, signal, context) else {
+      steady = 0
+      hint("얼굴을 화면 중앙에 맞춰 주세요")
+      return
+    }
+    if step == 0 {
+      reference = simd_normalize(simd_quatf(m))
+      origin = SIMD3(m.columns.3.x, m.columns.3.y, m.columns.3.z)
+    }
+    steady = 0
+    processing = true
+    hint("얼굴형을 계산하고 있습니다")
+    fitting.async { [weak self] in
+      let result = Result { try scan.measure(sample) }
+      DispatchQueue.main.async {
+        guard let self, self.scanner === scan else { return }
+        self.processing = false
+        switch result {
+        case .success(let face):
+          self.step = face.views
+          self.applyScan(face)
+          if self.step == 2 { self.firstSide = yaw }
+          if self.step == 3 { self.endScan() }
+        case .failure(ScanError.retry):
+          self.retryAfter = self.previousTime + 1.35
+          self.scanHint = "얼굴을 가리지 않고 밝은 곳에서 다시 시도해 주세요"
+        case .failure:
+          self.endScan()
+          self.error = "정밀 분석을 완료하지 못했습니다. 현재 얼굴로 계속합니다."
+        }
+      }
+    }
+  }
+
+  func applyScan(_ face: FaceSurface) {
+    surface = face
+    showColor = !face.rgba.isEmpty
+    wire = false
+    fit = nil
+    matched = true
+    revision += 1
   }
 
   // Subtract ARKit's expression-only mesh from the measured mesh so a smile

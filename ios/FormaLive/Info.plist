@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleDisplayName</key><string>Forma Live</string>
-  <key>NSCameraUsageDescription</key><string>전면 카메라로 표정과 얼굴 움직임을 읽어 3D 모델에 반영합니다. 영상은 기기 밖으로 보내지 않습니다.</string>
+  <key>NSCameraUsageDescription</key><string>전면 영상과 지원 기기의 깊이 정보로 얼굴형과 표정을 3D 모델에 반영합니다. 영상은 기기 밖으로 보내지 않습니다.</string>
   <key>UIRequiresFullScreen</key><true/>
   <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
   <key>UILaunchScreen</key><dict/>

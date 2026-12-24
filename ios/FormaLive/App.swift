@@ -43,6 +43,7 @@ struct Studio: View {
   @State private var editing = false
   @State private var showFile = false
   @State private var info = false
+  @State private var explainScan = false
   @State private var dragStart: SIMD2<Float>?
   @State private var zoomStart: Float?
   @State private var resumeDemo = false
@@ -92,10 +93,14 @@ struct Studio: View {
       Text(tracker.error ?? "")
     }
     .sheet(isPresented: $info) { help }
+    .sheet(isPresented: $explainScan) { scanGuide }
+
     #if targetEnvironment(simulator)
       .onAppear {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-Demo") { tracker.demo() }
+        if args.contains("-ScanTest") { tracker.testScan() }
+        if args.contains("-ScanGuide") { explainScan = true }
         if args.contains("-Wire") { tracker.wire = true }
         if args.contains("-Edit") { editing = true }
       }
@@ -133,6 +138,13 @@ struct Studio: View {
           tracker.restore()
         } label: {
           Label("기본 얼굴로 돌아가기", systemImage: "person.crop.circle")
+        }
+        if tracker.surface != nil {
+          Button {
+            tracker.basicFit()
+          } label: {
+            Label("기본 맞춤 다시 하기", systemImage: "arrow.counterclockwise")
+          }
         }
         Divider()
         Toggle("고개 움직임 반영", isOn: $tracker.followHead)
@@ -209,33 +221,68 @@ struct Studio: View {
             )
             .frame(maxWidth: .infinity)
         }
-        HStack(spacing: 8) {
-          ForEach(shades.indices, id: \.self) { i in
+        if let hint = tracker.scanHint, tracker.mode == .live {
+          HStack(spacing: 8) {
+            Image(systemName: "viewfinder").foregroundStyle(accent)
+            Text(hint).font(.system(size: 13, weight: .semibold)).multilineTextAlignment(.center)
+          }.padding(.horizontal, 16).padding(.vertical, 11)
+            .background(ink.opacity(0.94), in: Capsule()).frame(maxWidth: .infinity)
+        }
+        if !tracker.scanning && !editing
+          && (tracker.canColor || (tracker.cameraOn && !tracker.customized))
+        {
+          HStack {
+            if tracker.canColor {
+              Button {
+                tracker.showColor.toggle()
+                tracker.wire = false
+              } label: {
+                Label("얼굴색", systemImage: "paintpalette")
+                  .foregroundStyle(tracker.showColor && !tracker.wire ? accent : .white)
+              }.accessibilityValue(tracker.showColor && !tracker.wire ? "켬" : "끔")
+            }
+            Spacer()
+            if tracker.cameraOn && !tracker.customized {
+              Button {
+                explainScan = true
+              } label: {
+                Label(tracker.surface == nil ? "정밀 맞춤" : "다시 정밀 맞춤", systemImage: "viewfinder")
+                  .foregroundStyle(accent)
+              }
+            }
+          }.buttonStyle(ScanButton())
+        }
+        if !tracker.scanning {
+          HStack(spacing: 8) {
+            ForEach(shades.indices, id: \.self) { i in
+              Button {
+                tracker.showColor = false
+                tracker.color = i
+                tracker.wire = false
+              } label: {
+                Circle().fill(
+                  RadialGradient(
+                    colors: [shades[i].opacity(1), shades[i], shades[i].opacity(0.4)],
+                    center: .topLeading, startRadius: 4, endRadius: 29)
+                )
+                .frame(width: 21, height: 21).padding(4)
+                .overlay(
+                  Circle().stroke(
+                    tracker.color == i && !tracker.wire && !tracker.showColor ? accent : .clear,
+                    lineWidth: 1.5))
+              }.accessibilityLabel(["석고", "실버 블루", "테라코타", "라벤더"][i])
+            }
+            Spacer()
             Button {
-              tracker.color = i
-              tracker.wire = false
+              withAnimation(.snappy) { editing.toggle() }
             } label: {
-              Circle().fill(
-                RadialGradient(
-                  colors: [shades[i].opacity(1), shades[i], shades[i].opacity(0.4)],
-                  center: .topLeading, startRadius: 4, endRadius: 29)
+              Label(
+                editing ? "완료" : "얼굴 편집", systemImage: editing ? "checkmark" : "slider.horizontal.3"
               )
-              .frame(width: 21, height: 21).padding(4)
-              .overlay(
-                Circle().stroke(
-                  tracker.color == i && !tracker.wire ? accent : .clear, lineWidth: 1.5))
-            }.accessibilityLabel(["석고", "실버 블루", "테라코타", "라벤더"][i])
-          }
-          Spacer()
-          Button {
-            withAnimation(.snappy) { editing.toggle() }
-          } label: {
-            Label(
-              editing ? "완료" : "얼굴 편집", systemImage: editing ? "checkmark" : "slider.horizontal.3"
-            )
-            .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 13).frame(height: 36)
-            .foregroundStyle(editing ? accent : .white)
-            .background(ink.opacity(0.84), in: Capsule())
+              .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 13).frame(height: 36)
+              .foregroundStyle(editing ? accent : .white)
+              .background(ink.opacity(0.84), in: Capsule())
+            }
           }
         }
       }.padding(16)
@@ -253,7 +300,7 @@ struct Studio: View {
   private var controls: some View {
     VStack(spacing: 15) {
       HStack {
-        Text(tracker.customized ? "가져온 얼굴" : (tracker.matched ? "내 얼굴 맞춤" : "GNM Head"))
+        Text(tracker.scanning ? "정밀 맞춤 중" : tracker.shapeName)
           .font(.system(size: 17, weight: .semibold))
         Spacer()
         Label("기기 내 처리", systemImage: "lock.fill").font(.system(size: 12)).foregroundStyle(muted)
@@ -266,7 +313,22 @@ struct Studio: View {
           .foregroundStyle(accent).frame(width: 48, alignment: .trailing)
       }
       HStack(spacing: 10) {
-        if tracker.running {
+        if tracker.scanning {
+          Button {
+            tracker.endScan()
+          } label: {
+            Label(
+              tracker.partial ? "여기까지" : "맞춤 취소",
+              systemImage: tracker.partial ? "checkmark" : "xmark"
+            )
+            .frame(maxWidth: .infinity)
+          }.buttonStyle(PadStyle(primary: true))
+          Button {
+            tracker.stop()
+          } label: {
+            Label("종료", systemImage: "stop.fill").padding(.horizontal, 21)
+          }.buttonStyle(PadStyle(primary: false))
+        } else if tracker.running {
           Button {
             tracker.stop(freeze: true)
           } label: {
@@ -310,6 +372,45 @@ struct Studio: View {
       .background(panel.ignoresSafeArea(edges: .bottom))
   }
 
+  private var scanGuide: some View {
+    NavigationStack {
+      VStack(spacing: 18) {
+        HStack(spacing: 18) {
+          ForEach(["정면", "한쪽 25°", "반대쪽 25°"], id: \.self) { label in
+            VStack(spacing: 10) {
+              Image(
+                systemName: label == "정면"
+                  ? "faceid" : (label == "한쪽 25°" ? "arrow.turn.up.left" : "arrow.turn.up.right")
+              )
+              .font(.system(size: 24, weight: .medium)).foregroundStyle(accent)
+              .frame(width: 54, height: 54).background(accent.opacity(0.10), in: Circle())
+              Text(label).font(.subheadline.weight(.semibold))
+            }.frame(maxWidth: .infinity)
+          }
+        }
+        Text("카메라를 눈높이에 두고 편하게 입을 다물어 주세요. 안내가 바뀔 때까지 각 자세를 유지하세요.")
+          .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+        Label(
+          Tracker.hasTrueDepth
+            ? "사용할 수 있는 TrueDepth 깊이값이 있으면 함께 반영합니다."
+            : "이 기기는 전면 깊이 센서가 없어 세 방향의 영상으로 얼굴형을 추정합니다.",
+          systemImage: "camera.viewfinder"
+        )
+        .font(.footnote).foregroundStyle(muted).frame(maxWidth: .infinity, alignment: .leading)
+        Toggle("정면에서 잡은 얼굴색 입히기", isOn: $tracker.wantsColor).font(.subheadline.weight(.medium))
+        Label("기기 안에서만 처리하며 촬영한 사진은 저장하지 않습니다.", systemImage: "lock.fill")
+          .foregroundStyle(muted).font(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+        Button {
+          explainScan = false
+          tracker.beginScan()
+        } label: {
+          Label("맞춤 시작", systemImage: "viewfinder").frame(maxWidth: .infinity)
+        }.buttonStyle(PadStyle(primary: true)).disabled(!tracker.cameraOn)
+      }.padding(.horizontal, 22).navigationTitle("정밀 맞춤").navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("닫기") { explainScan = false } }
+    }.presentationDetents([.height(440), .large]).presentationDragIndicator(.visible)
+  }
+
   private var help: some View {
     NavigationStack {
       ScrollView {
@@ -321,11 +422,16 @@ struct Studio: View {
               : "실시간 모사는 ARKit 얼굴 추적을 지원하는 실제 iPhone이 필요합니다. 여기서는 미리 준비한 표정으로 체험할 수 있습니다.")
           Text("고개를 움직이고, 눈을 깜빡이거나 웃어 보세요. 표정 고정을 누르면 카메라가 꺼지고 마지막 표정이 남습니다.")
           Text("손가락으로 돌려 보고 두 손가락으로 확대하세요. 얼굴 편집에서 내 얼굴형을 추가로 조절할 수 있습니다.")
+          Text("정밀 맞춤").font(.headline)
+          Text(
+            "정면과 양옆을 차례로 비춰 주세요. 한 방향만 적용하려면 여기까지를 누르세요. 깊이값이 반영되면 TrueDepth, 영상만 사용하면 정밀 맞춤으로 표시됩니다. 얼굴색은 정면에서 보인 부분만 입힙니다. 더 보기에서 기본 맞춤으로 돌아갈 수 있습니다."
+          )
           Text("웹에서 만든 얼굴").font(.headline)
           Text("웹 편집기의 내보내기 메뉴에서 iPhone용 얼굴을 선택한 뒤 .forma 파일을 iPhone으로 옮겨 여세요. 표정은 카메라로 다시 적용합니다.")
           Text("개인정보").font(.headline)
           Text("카메라 영상과 추적 정보는 기기 메모리에서만 처리됩니다. 앱에서 얼굴 영상과 추적 정보를 저장하거나 전송하지 않습니다.")
-          Text("Google GNM OpenXR Head v4 · Apache 2.0").font(.footnote).foregroundStyle(muted)
+          Text("Google GNM OpenXR Head v4 · GLR v4 · LiteRT · Apache 2.0").font(.footnote)
+            .foregroundStyle(muted)
           DisclosureGroup("라이선스") {
             Text(
               (try? String(
@@ -337,6 +443,16 @@ struct Studio: View {
       }.navigationTitle("Forma Live").navigationBarTitleDisplayMode(.inline)
         .toolbar { Button("닫기") { info = false } }
     }
+  }
+}
+
+private struct ScanButton: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label.font(.system(size: 13, weight: .semibold))
+      .padding(.horizontal, 14).frame(height: 36)
+      .background(ink.opacity(0.9), in: Capsule())
+      .overlay(Capsule().stroke(accent.opacity(0.38)))
+      .opacity(configuration.isPressed ? 0.6 : 1)
   }
 }
 

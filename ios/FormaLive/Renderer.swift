@@ -33,6 +33,9 @@ final class Renderer: NSObject, MTKViewDelegate {
   private var buffers = [String: MTLBuffer]()
   private var rest: MTLBuffer!
   private var points: MTLBuffer!
+  private var faceUV: MTLBuffer?
+  private var photo: MTLTexture?
+  private var blank: MTLTexture!
   private var depth: MTLDepthStencilState!
   private var skin: MTLRenderPipelineState!
   private var wire: MTLRenderPipelineState!
@@ -54,6 +57,12 @@ final class Renderer: NSObject, MTKViewDelegate {
       let commands = device.makeCommandQueue()
     else { throw Failure.metalUnavailable }
     queue = commands
+    let placeholder = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm_srgb, width: 1, height: 1, mipmapped: false)
+    guard let empty = device.makeTexture(descriptor: placeholder) else {
+      throw Failure.metalUnavailable
+    }
+    blank = empty
     let input = try Data(
       contentsOf: Bundle.main.url(forResource: "LiveRig", withExtension: "bin")!,
       options: .mappedIfSafe)
@@ -101,7 +110,23 @@ final class Renderer: NSObject, MTKViewDelegate {
     let device = command.device
     let base = buffers["base"]!
     rest = base
-    if let imported = tracker.imported {
+    photo = nil
+    faceUV = nil
+    if let imported = tracker.surface?.vertices ?? tracker.imported {
+      if let surface = tracker.surface, !surface.rgba.isEmpty {
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+          pixelFormat: .rgba8Unorm_srgb, width: 448, height: 448, mipmapped: false)
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .shared
+        photo = device.makeTexture(descriptor: descriptor)
+        surface.rgba.withUnsafeBytes { pixels in
+          photo?.replace(
+            region: MTLRegionMake2D(0, 0, 448, 448), mipmapLevel: 0,
+            withBytes: pixels.baseAddress!, bytesPerRow: 448 * 4)
+        }
+        faceUV = device.makeBuffer(
+          bytes: surface.uv, length: base.length, options: .storageModeShared)
+      }
       guard let data = device.makeBuffer(length: base.length, options: .storageModeShared) else {
         return
       }
@@ -154,6 +179,10 @@ final class Renderer: NSObject, MTKViewDelegate {
     ]
     pose.color = palette[tracker.color]
     pose.color.w = tracker.wire ? 1 : 0
+    if tracker.showColor, !tracker.wire, let face = tracker.surface, !face.rgba.isEmpty {
+      pose.color = face.tone
+      pose.color.w = -1
+    }
     if !tracker.running, !needsDraw, loaded == tracker.revision, let last = lastPose,
       last.view == pose.view, last.projection.x == pose.projection.x, last.color == pose.color,
       lastEdits == tracker.edits, lastMode == tracker.mode, lastSize == size,
@@ -188,6 +217,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     render.setVertexBuffer(buffers["offsets"], offset: 0, index: 1)
     render.setVertexBuffer(buffers["pairs"], offset: 0, index: 2)
     render.setVertexBytes(&pose, length: stride, index: 3)
+    render.setVertexBuffer(faceUV ?? buffers["base"], offset: 0, index: 4)
+    render.setFragmentTexture(photo ?? blank, index: 0)
+    if photo == nil || faceUV == nil { pose.color.w = max(pose.color.w, 0) }
     render.setFragmentBytes(&pose, length: stride, index: 0)
     let tri = buffers["triangles"]!
     render.drawIndexedPrimitives(
