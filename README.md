@@ -1,6 +1,19 @@
 # Forma · GNM Face Studio
 
-Mac에서 사진 한 장으로 Google GNM Head v4 얼굴을 만들고, iPhone 전면 카메라로 실시간 표정을 입힐 수 있습니다.
+**[브라우저에서 Forma 바로 실행](https://monolith-kyeonghun.github.io/forma-live/)**
+
+사진 한 장으로 Google GNM Head v4 얼굴을 만들고, 전면 카메라로 실시간 표정을 입힐 수 있습니다.
+
+## 설치 없이 사용하기
+
+1. iPhone Safari 또는 데스크톱 브라우저에서 [편집기](https://monolith-kyeonghun.github.io/forma-live/)를 여세요. 얼굴형, 눈, 코, 입, 표정 슬라이더를 바로 조절할 수 있습니다.
+2. **사진 선택**에서 한 사람의 정면 사진을 고르세요. 왼쪽 위 **기본 모델 → 예시 사진으로 체험**으로도 시작할 수 있습니다. 상단의 사진 아이콘으로 사진을 3D 얼굴에 입힐 수 있습니다.
+3. **카메라**를 누르고 접근을 허용하면 현재 모델이 표정과 고개 움직임을 따라 합니다. 종료 버튼이나 영상 미리보기를 누르면 카메라가 꺼집니다.
+4. 다운로드 아이콘에서 GLB, PNG 또는 iPhone용 .forma 파일로 저장하세요. 새로고침하면 편집 내용이 초기화됩니다.
+
+웹에서는 사진과 영상을 서버로 전송하지 않습니다. 얼굴 분석용 파일은 처음 해당 기능을 사용할 때 내려받습니다. 카메라를 쓰려면 HTTPS와 브라우저 권한이 필요합니다. 앱 내부 브라우저에서 카메라가 열리지 않으면 링크를 Safari에서 직접 여세요.
+
+웹 버전은 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js)의 얼굴 특징점에 GNM Head의 얼굴형 기저 80개를 맞추고 GNM OpenXR 표정 데이터를 적용합니다. 정면 사진에서 가장 잘 작동합니다. Mac의 GLR/GMR 기반 정밀 피팅과 결과가 다를 수 있습니다. iPhone 네이티브 앱은 ARKit을 사용합니다.
 
 ## 다운로드
 
@@ -44,7 +57,21 @@ Mac에서 사진 한 장으로 Google GNM Head v4 얼굴을 만들고, iPhone �
 - 한 장에서 깊이와 가려진 부분을 추정하므로 실측용 3D 스캔과 차이가 있습니다. 머리카락과 액세서리는 모델링하지 않습니다. 사진 모드에서 옆면, 눈꺼풀과 입 안은 원본 각도와 표정에 따라 어색할 수 있습니다.
 - 여러 변형을 극단적인 값으로 동시에 적용하면 메시가 겹칠 수 있습니다.
 
-## 설치와 개발
+## 웹 개발과 배포
+
+Node.js 24와 npm을 사용합니다. 웹 빌드에는 Python이나 별도의 추론 서버가 필요 없습니다.
+
+```sh
+npm ci
+npm run build:web
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist-web
+# 다른 터미널에서 Chrome으로 편집과 합성 카메라 입력을 검사합니다.
+FORMA_URL=http://127.0.0.1:4173/ npm test
+```
+
+웹 관련 파일을 main 브랜치에 푸시하면 [GitHub Actions](.github/workflows/pages.yml)에서 dist-web을 빌드해 GitHub Pages에 배포합니다. 모델 파일을 다시 생성하려면 Mac용 설치 후 `.venv/bin/python scripts/web_rig.py`를 실행하세요. [MediaPipe 모델](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)과 [런타임](public/MediaPipe-LICENSE.txt)은 사이트와 함께 제공합니다.
+
+## Mac 설치와 개발
 
 Apple Silicon Mac, Python 3.13, Node.js 24, Chrome에서 확인했습니다. 새 환경에서 설치할 때는 Git, curl, uv, Node.js와 npm이 필요합니다. 프로젝트 폴더에서 아래 명령을 실행하세요.
 

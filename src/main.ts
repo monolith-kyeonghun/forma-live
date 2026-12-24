@@ -4,6 +4,7 @@ import {
   Redo2,
   Download,
   Upload,
+  Video,
   ChevronDown,
   Image,
   ImagePlus,
@@ -26,6 +27,7 @@ import {
 } from 'lucide'
 import { Head, components, type Values } from './mesh'
 import { View } from './view'
+import { setupCamera } from './web/live'
 import { categories, slider } from './controls'
 
 const $ = <E extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<E>(selector)!
@@ -49,6 +51,8 @@ let comparing = false,
   category = 0
 let timer: number
 let previewUrl = ''
+const web = import.meta.env.MODE === 'web'
+let stopCamera: (() => void) | undefined
 
 createIcons({
   icons: {
@@ -56,6 +60,7 @@ createIcons({
     Redo2,
     Download,
     Upload,
+    Video,
     ChevronDown,
     Image,
     ImagePlus,
@@ -184,34 +189,52 @@ function loadModel(name: string, points?: Float32Array, url?: string, source?: H
   showCategory(0)
 }
 
+async function localPhoto(photo: Blob) {
+  const response = await fetch('/api/face', { method: 'POST', body: photo })
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(error.detail || '로컬 서버에 연결할 수 없습니다. 실행 상태를 확인해 주세요.')
+  }
+  const buffer = await response.arrayBuffer()
+  const bytes = (components * 3 + 3) * 4
+  if (buffer.byteLength <= bytes) throw new Error('3D 데이터가 올바르지 않습니다.')
+  return {
+    data: new Float32Array(buffer, 0, components * 3 + 3),
+    jpeg: new Blob([buffer.slice(bytes)], { type: 'image/jpeg' }),
+  }
+}
+
 async function upload(photo: Blob, name: string) {
   if (!busy.hidden) return
   if (photo.size > 25 * 1024 * 1024) return message('25MB 이하의 사진을 선택해 주세요.')
+  stopCamera?.()
   $('#busy strong').textContent = '얼굴을 3D로 변환하는 중'
-  $('#busy span:last-child').textContent = '이 컴퓨터에서 사진을 분석하고 있습니다.'
+  $('#busy span:last-child').textContent = '이 기기에서 사진을 분석하고 있습니다.'
   busy.hidden = false
   $('aside').inert = true
   $('header').inert = true
   try {
-    const response = await fetch('/api/face', { method: 'POST', body: photo })
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}))
-      throw new Error(error.detail || '로컬 서버에 연결할 수 없습니다. 실행 상태를 확인해 주세요.')
-    }
-    const buffer = await response.arrayBuffer()
-    const bytes = (components * 3 + 3) * 4
-    if (buffer.byteLength <= bytes) throw new Error('3D 데이터가 올바르지 않습니다.')
-    const url = URL.createObjectURL(new Blob([buffer.slice(bytes)], { type: 'image/jpeg' }))
+    const { data, jpeg } = web
+      ? await (await import('./web/fit')).fromPhoto(photo, head)
+      : await localPhoto(photo)
+    const url = URL.createObjectURL(jpeg)
     const source = new window.Image()
     source.src = url
-    await source.decode()
-    loadModel(name, new Float32Array(buffer, 0, components * 3 + 3), url, source)
-    message('모델이 완성됐습니다. 상단의 사진 버튼으로 얼굴에 사진을 입혀 보세요.')
+    try {
+      await source.decode()
+    } catch (error) {
+      URL.revokeObjectURL(url)
+      throw error
+    }
+    loadModel(name, data, url, source)
+    message('모델이 완성됐습니다. 사진 아이콘을 누르면 얼굴에 사진을 입힐 수 있습니다.')
   } catch (error) {
     message(
       error instanceof Error && !(error instanceof TypeError)
         ? error.message
-        : '로컬 서버를 실행한 뒤 다시 시도해 주세요.',
+        : web
+          ? '사진 처리에 실패했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.'
+          : '로컬 서버를 실행한 뒤 다시 시도해 주세요.',
     )
   } finally {
     busy.hidden = true
@@ -287,7 +310,7 @@ function bind() {
   click('#default', () => loadModel('기본 모델'))
   click('#example', async () => {
     try {
-      const res = await fetch('/example.jpg')
+      const res = await fetch('./example.jpg')
       if (!res.ok) throw new Error()
       await upload(await res.blob(), '예시 모델')
     } catch {
@@ -373,11 +396,18 @@ function bind() {
 }
 
 async function start() {
-  const res = await fetch('/head.bin')
+  const res = await fetch('./head.bin')
   if (!res.ok) throw new Error('모델 데이터를 읽을 수 없습니다.')
   head = new Head(await res.arrayBuffer())
   view = new View($('#viewport'), head)
   bind()
+  if (web) {
+    document.body.classList.add('web')
+    $('#camera-help').hidden = false
+    $('#upload span').textContent = '사진 선택'
+    $('#upload').title = '사진 선택'
+    stopCamera = setupCamera(view, message)
+  }
   showCategory(category)
   busy.hidden = true
 }

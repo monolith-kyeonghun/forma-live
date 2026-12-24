@@ -14,7 +14,17 @@ test('GNM photo import, editing, comparison, export and phone layout', { timeout
   page.on('console', (m) => {
     if (m.type() === 'warning') console.warn(m.text().slice(0, 160))
   })
-  await page.goto('http://127.0.0.1:8765/')
+  const external = []
+  if (process.env.FORMA_URL) {
+    page.on('request', (req) => {
+      if (
+        req.method() !== 'GET' ||
+        (/^https?:/.test(req.url()) && new URL(req.url()).origin !== new URL(process.env.FORMA_URL).origin)
+      )
+        external.push(req.url())
+    })
+  }
+  await page.goto(process.env.FORMA_URL || 'http://127.0.0.1:8765/')
   await page.waitForSelector('#busy[hidden]', { state: 'attached' })
   const shot = async () => {
     await page.evaluate(() => document.fonts.ready)
@@ -136,4 +146,5 @@ test('GNM photo import, editing, comparison, export and phone layout', { timeout
   assert.equal(await page.inputValue('#chin'), '-100')
   assert.equal(await page.evaluate(() => document.body.scrollWidth), 390)
   assert.deepEqual(errors, [])
+  assert.deepEqual(external, [])
 })

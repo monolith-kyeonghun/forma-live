@@ -70,6 +70,9 @@ export class View {
   private scene = new T.Scene()
   private cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 2500)
   private pivot = new T.Group()
+  private liveRotation = new T.Quaternion()
+  private liveMotion?: Float32Array
+  private edits: Values = {}
   private surface: Surface
   private material = clay()
   private solid = new T.BufferGeometry()
@@ -123,8 +126,24 @@ export class View {
     this.resize()
   }
 
+  track(motion?: Float32Array, rotation?: T.Quaternion) {
+    this.liveMotion = motion
+    if (rotation) this.liveRotation.copy(rotation)
+    else this.liveRotation.identity()
+    this.update(this.edits)
+  }
+
+  private current(values: Values) {
+    const positions = this.head.deform(values)
+    if (this.liveMotion) {
+      for (let i = 0; i < positions.length; i++) positions[i] += this.liveMotion[i]
+    }
+    return positions
+  }
+
   update(values: Values) {
-    this.surface.smooth(this.head.deform(values), this.position.array as Float32Array)
+    this.edits = values
+    this.surface.smooth(this.current(values), this.position.array as Float32Array)
     this.position.needsUpdate = true
     this.solid.computeVertexNormals()
     this.draw()
@@ -207,6 +226,7 @@ export class View {
     cam.bottom = -cam.top
     cam.updateProjectionMatrix()
     this.pivot.rotation.set(this.pitch * rad, this.yaw * rad, 0, 'XYZ')
+    this.pivot.quaternion.multiply(this.liveRotation)
     this.pivot.position.set(this.panX, this.panY, 0)
     this.zoomText.textContent = Math.round(this.zoom * 100) + '%'
     const axes = ['X', 'Y', 'Z'].map((label, i) => {
@@ -274,7 +294,7 @@ export class View {
 
   async glb(values: Values) {
     const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
-    const points = this.surface.smooth(this.head.deform(values))
+    const points = this.surface.smooth(this.current(values))
     const colors = this.solid.getAttribute('color').array as Float32Array
     const { triangles, positions, shades } = compact(this.surface.triangles, points, colors)
     const geometry = new T.BufferGeometry()

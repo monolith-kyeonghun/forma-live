@@ -21,3 +21,5 @@ DerivedData/
 *.xcarchive/
 .env
 .env.*
+
+dist-web/
