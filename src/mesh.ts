@@ -17,6 +17,7 @@ export class Head {
     this.quads = new Uint16Array(buffer, this.template.byteLength, schema.quads * 4)
     const start = this.quads.byteOffset + this.quads.byteLength
     this.shades = new Uint8Array(buffer, start, schema.points)
+    if (start + schema.points === buffer.byteLength) return
     const fields = buffer.slice(start + schema.points)
     schema.channels.forEach((name, i) => {
       this.channels.set(name, new Int16Array(fields, i * 2 * components, components))

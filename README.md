@@ -1,19 +1,20 @@
-# Forma · GNM Face Studio
+# Forma Live
 
-**[브라우저에서 Forma 바로 실행](https://monolith-kyeonghun.github.io/forma-live/)**
+**[실시간 카메라 바로 실행](https://monolith-kyeonghun.github.io/forma-live/)**
 
-사진 한 장으로 Google GNM Head v4 얼굴을 만들고, 전면 카메라로 실시간 표정을 입힐 수 있습니다.
+웹과 iPhone 앱에서 내 얼굴형을 추정한 3D 모델이 표정과 고개 움직임을 따라 합니다. 사진을 불러와 얼굴의 각 부위를 편집하고 3D 파일로 저장할 때는 Mac용 편집기를 사용하세요.
 
-## 설치 없이 사용하기
+## 웹에서 사용하기
 
-1. iPhone Safari 또는 데스크톱 브라우저에서 [편집기](https://monolith-kyeonghun.github.io/forma-live/)를 여세요. 얼굴형, 눈, 코, 입, 표정 슬라이더를 바로 조절할 수 있습니다.
-2. **사진 선택**에서 한 사람의 정면 사진을 고르세요. 왼쪽 위 **기본 모델 → 예시 사진으로 체험**으로도 시작할 수 있습니다. 상단의 사진 아이콘으로 사진을 3D 얼굴에 입힐 수 있습니다.
-3. **카메라**를 누르고 접근을 허용하면 현재 모델이 표정과 고개 움직임을 따라 합니다. 종료 버튼이나 영상 미리보기를 누르면 카메라가 꺼집니다.
-4. 다운로드 아이콘에서 GLB, PNG 또는 iPhone용 .forma 파일로 저장하세요. 새로고침하면 편집 내용이 초기화됩니다.
+1. iPhone Safari 또는 데스크톱 브라우저에서 링크를 열고 **카메라 시작**을 누르세요. 카메라 접근을 허용하면 필요한 모델을 내려받습니다.
+2. 밝은 곳에서 편안한 표정으로 정면을 보세요. **실시간**은 표정 추적 상태입니다. **GNM Head**가 **내 얼굴 맞춤**으로 바뀌면 눈·코·입과 턱선의 비율이 적용된 상태입니다. **다시 맞춤**으로 현재 얼굴에 맞춰 새로 계산할 수 있습니다.
+3. **표정 강도**를 0~150%로 조절하세요. 0%에서는 맞춘 얼굴형을 유지한 채 무표정이 됩니다. 숫자를 누르면 100%로 돌아갑니다.
+4. **표정 고정**으로 카메라를 끈 뒤에도 표정 강도나 시점을 바꿀 수 있습니다. **종료** 또는 **초기화**를 누르면 맞춘 얼굴을 지웁니다.
+5. 오른쪽 위 **더 보기**에서 내 얼굴 맞춤, 고개 움직임, 미리보기를 각각 끄고 켤 수 있습니다. 화면을 두 번 누르면 현재 방향을 정면으로 맞춥니다.
 
-웹에서는 사진과 영상을 서버로 전송하지 않습니다. 얼굴 분석용 파일은 처음 해당 기능을 사용할 때 내려받습니다. 카메라를 쓰려면 HTTPS와 브라우저 권한이 필요합니다. 앱 내부 브라우저에서 카메라가 열리지 않으면 링크를 Safari에서 직접 여세요.
+카메라 영상과 얼굴 데이터는 기기 안에서만 처리하며 저장하거나 전송하지 않습니다. 실시간 추적 중에 다른 탭으로 이동하면 카메라가 꺼집니다. 앱 내부 브라우저에서 카메라가 열리지 않으면 링크를 Safari에서 직접 여세요.
 
-웹 버전은 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js)의 얼굴 특징점에 GNM Head의 얼굴형 기저 80개를 맞추고 GNM OpenXR 표정 데이터를 적용합니다. 정면 사진에서 가장 잘 작동합니다. Mac의 GLR/GMR 기반 정밀 피팅과 결과가 다를 수 있습니다. iPhone 네이티브 앱은 ARKit을 사용합니다.
+웹은 [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js)로 얻은 68개 특징점에 GNM Head의 얼굴형 기저 80개를 맞춥니다. 세 프레임에서 표정의 영향을 보정한 뒤 결과를 평균 내고, 실시간 표정에는 GNM OpenXR 데이터를 사용합니다. 단일 카메라 영상에서 추정한 형태여서 iPhone 앱의 ARKit 측정 결과와 다를 수 있습니다. 피부 무늬와 머리카락은 재현하지 않습니다.
 
 ## 다운로드
 
@@ -65,8 +66,8 @@ Node.js 24와 npm을 사용합니다. 웹 빌드에는 Python이나 별도의 �
 npm ci
 npm run build:web
 python3 -m http.server 4173 --bind 127.0.0.1 --directory dist-web
-# 다른 터미널에서 Chrome으로 편집과 합성 카메라 입력을 검사합니다.
-FORMA_URL=http://127.0.0.1:4173/ npm test
+# 다른 터미널에서 Chrome으로 합성 카메라 입력과 표정 강도를 검사합니다.
+FORMA_URL=http://127.0.0.1:4173/ npm run test:web
 ```
 
 웹 관련 파일을 main 브랜치에 푸시하면 [GitHub Actions](.github/workflows/pages.yml)에서 dist-web을 빌드해 GitHub Pages에 배포합니다. 모델 파일을 다시 생성하려면 Mac용 설치 후 `.venv/bin/python scripts/web_rig.py`를 실행하세요. [MediaPipe 모델](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)과 [런타임](public/MediaPipe-LICENSE.txt)은 사이트와 함께 제공합니다.

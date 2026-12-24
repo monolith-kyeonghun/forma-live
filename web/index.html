@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#17181f" />
+    <title>Forma Live · 실시간 얼굴 모사</title>
+    <link rel="icon" href="./forma.svg" />
+    <link rel="stylesheet" href="./live.css" />
+  </head>
+  <body>
+    <header>
+      <div class="logo"><img src="./forma.svg" alt="" />Forma <span>LIVE</span></div>
+      <div id="status" role="status">준비 중</div>
+      <button class="icon" id="settings" aria-expanded="false" aria-controls="menu" aria-label="더 보기">
+        <i data-lucide="ellipsis"></i>
+      </button>
+      <section id="menu" hidden aria-label="카메라 설정">
+        <label><input id="match" type="checkbox" checked />내 얼굴 맞춤</label>
+        <label><input id="follow" type="checkbox" checked />고개 움직임 반영</label>
+        <label><input id="show-preview" type="checkbox" checked />카메라 미리보기</label>
+        <button id="help"><i data-lucide="circle-help"></i>사용 방법</button>
+      </section>
+    </header>
+    <main id="stage" aria-label="실시간 3D 얼굴">
+      <canvas id="viewport" aria-label="드래그로 회전하고 두 손가락으로 확대할 수 있습니다."></canvas>
+      <div id="preview" hidden>
+        <video autoplay muted playsinline aria-label="전면 카메라"></video>
+      </div>
+      <div class="tools">
+        <button class="icon" id="center" title="정면 맞추기" aria-label="정면 맞추기">
+          <i data-lucide="crosshair"></i>
+        </button>
+        <button class="icon" id="wire" title="와이어프레임" aria-label="와이어프레임" aria-pressed="false">
+          <i data-lucide="globe"></i>
+        </button>
+        <button
+          class="icon"
+          id="hide"
+          title="미리보기 전환"
+          aria-label="미리보기 전환"
+          aria-pressed="true"
+          hidden
+        >
+          <i data-lucide="eye-off"></i><i data-lucide="eye"></i>
+        </button>
+      </div>
+      <div class="palette" role="group" aria-label="모델 색상">
+        <button style="--color: #ece9e6" aria-label="석고" aria-pressed="true"></button>
+        <button style="--color: #b9cee9" aria-label="실버 블루" aria-pressed="false"></button>
+        <button style="--color: #eca57f" aria-label="테라코타" aria-pressed="false"></button>
+        <button style="--color: #b29afe" aria-label="라벤더" aria-pressed="false"></button>
+      </div>
+      <button id="rematch" hidden><i data-lucide="scan-face"></i>다시 맞춤</button>
+      <div id="hint" role="status" hidden></div>
+    </main>
+    <footer>
+      <div class="panel">
+        <div class="model">
+          <h1 id="name">GNM Head</h1>
+          <span><i data-lucide="lock-keyhole"></i>기기 내 처리</span>
+        </div>
+        <div class="slider">
+          <label for="strength">표정 강도</label>
+          <input id="strength" type="range" min="0" max="150" value="100" step="1" />
+          <button id="percent" aria-label="표정 강도 100%로 되돌리기">100%</button>
+        </div>
+        <div class="actions">
+          <button id="camera" class="primary" disabled>
+            <i data-lucide="video"></i><span>카메라 시작</span>
+          </button>
+          <button id="freeze" class="primary" hidden><i data-lucide="pause"></i>표정 고정</button>
+          <button id="stop" hidden><i data-lucide="square"></i><span>종료</span></button>
+        </div>
+      </div>
+    </footer>
+    <dialog id="guide">
+      <h2>실시간 얼굴 모사</h2>
+      <p>
+        카메라를 켜고 잠시 정면을 보세요. <b>내 얼굴 맞춤</b>이 표시되면 눈·코·입과 턱선의 비율을 반영한
+        얼굴로 표정을 따라 합니다. 머리카락과 피부색은 복제하지 않습니다.
+      </p>
+      <p>
+        <b>표정 강도</b>를 0%로 낮추면 무표정이 되고, 150%까지 올리면 표정이 더 커집니다. 숫자를 누르면 100%로
+        돌아갑니다.
+      </p>
+      <p>
+        <b>표정 고정</b>을 누르면 카메라가 꺼집니다. 멈춘 얼굴도 돌려 보고 강도를 바꿀 수 있습니다.
+        <b>다시 맞춤</b>으로 얼굴형을 새로 맞추세요.
+      </p>
+      <p>카메라 영상과 얼굴 정보는 기기에서만 처리하고 저장하지 않습니다.</p>
+      <button id="close" class="primary">확인</button>
+    </dialog>
+    <script type="module" src="../src/web/live.ts"></script>
+  </body>
+</html>

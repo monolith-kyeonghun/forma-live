@@ -34,52 +34,49 @@ async function create() {
         baseOptions: { modelAssetPath: model, delegate: 'CPU' },
         outputFaceBlendshapes: true,
         outputFacialTransformationMatrixes: true,
-        runningMode: 'IMAGE',
+        runningMode: 'VIDEO',
         numFaces: 1,
       },
     ),
     basis(motion, rig.motion),
   ])
-  return { detector, fields, mode: 'IMAGE' as 'IMAGE' | 'VIDEO' }
+  return { detector, fields }
 }
 
 let shared: ReturnType<typeof create> | undefined
-export async function engine(runningMode: 'IMAGE' | 'VIDEO') {
-  try {
-    const value = await (shared ??= create())
-    if (value.mode !== runningMode) {
-      await value.detector.setOptions({ runningMode })
-      value.mode = runningMode
-    }
-    return value
-  } catch {
+export async function engine() {
+  return (shared ??= create().catch((error) => {
     shared = undefined
-    throw new Error('얼굴 분석 모델을 열지 못했습니다. 네트워크를 확인하고 새로고침해 주세요.')
-  }
+    throw error
+  }))
 }
 
-export function animateFace(
-  result: FaceLandmarkerResult,
-  fields: Float32Array[],
-  out: Float32Array,
-  mirror = false,
-) {
+// Map sides once in selfie space. Keep measured coefficients separate from
+// display gain so neither the face fit nor the frozen pose depends on the UI.
+export function coefficients(result: FaceLandmarkerResult) {
   const scores: Record<string, number> = {}
   for (const { categoryName, score } of result.faceBlendshapes[0]?.categories ?? []) {
-    const key = mirror
-      ? categoryName.replace(/Left$|Right$/, (side) => (side === 'Left' ? 'Right' : 'Left'))
-      : categoryName
+    const key = categoryName.replace(/Left$|Right$/, (side) => (side === 'Left' ? 'Right' : 'Left'))
     scores[key] = score
   }
-  out.fill(0)
-  rig.tracking.forEach((key, j) => {
-    let strength = scores[key] ?? 0
-    if (strength < 0.015) return
-    if (key === 'mouthClose') strength = Math.min(strength, (scores.jawOpen || 0) * 1.5 + 0.08)
+  return rig.tracking.map((key) => {
+    let score = scores[key] ?? 0
+    if (score < 0.015) return 0
+    if (key === 'mouthClose') score = Math.min(score, (scores.jawOpen ?? 0) * 1.5 + 0.08)
     if (/^eye(Look|Wide|Squint)/.test(key))
-      strength *= 1 - (scores[key.endsWith('Left') ? 'eyeBlinkLeft' : 'eyeBlinkRight'] ?? 0)
-    if (key.startsWith('eyeBlink')) strength = Math.min(1, strength * 1.25)
-    const field = fields[j]
-    for (let i = 0; i < components; i++) out[i] += strength * field[i]
+      score *= 1 - (scores[key.endsWith('Left') ? 'eyeBlinkLeft' : 'eyeBlinkRight'] ?? 0)
+    if (key.startsWith('eyeBlink')) score = Math.min(1, score * 1.25)
+    return score
   })
+}
+
+export function expression(scores: number[], fields: Float32Array[], out: Float32Array, gain = 1) {
+  out.fill(0)
+  scores.forEach((value, j) => {
+    const weight = Math.min(1, value * gain)
+    if (weight < 0.003) return
+    const field = fields[j]
+    for (let i = 0; i < components; i++) out[i] += weight * field[i]
+  })
+  return out
 }

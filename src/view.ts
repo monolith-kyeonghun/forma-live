@@ -88,8 +88,8 @@ export class View {
   private zoom = 1
   private raf = 0
   private gestures = new Map<number, { x: number; y: number }>()
-  private axis = document.querySelector<SVGSVGElement>('#axis')!
-  private zoomText = document.querySelector<HTMLElement>('#zoom')!
+  private axis = document.querySelector<SVGSVGElement>('#axis')
+  private zoomText = document.querySelector<HTMLElement>('#zoom')
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -206,6 +206,7 @@ export class View {
       this.height < 360 ? 543 : this.height < 560 ? 491 : 0,
       (330 * this.height) / this.width,
     )
+    if (!this.axis) this.extent = Math.max(442, (316 * this.height) / this.width)
     this.renderer.setSize(this.width, this.height, false)
     this.draw()
   }
@@ -228,6 +229,8 @@ export class View {
     this.pivot.rotation.set(this.pitch * rad, this.yaw * rad, 0, 'XYZ')
     this.pivot.quaternion.multiply(this.liveRotation)
     this.pivot.position.set(this.panX, this.panY, 0)
+    this.renderer.render(this.scene, cam)
+    if (!this.axis || !this.zoomText) return
     this.zoomText.textContent = Math.round(this.zoom * 100) + '%'
     const axes = ['X', 'Y', 'Z'].map((label, i) => {
       const p = new T.Vector3().setComponent(i, 1).applyQuaternion(this.pivot.quaternion)
@@ -244,7 +247,6 @@ export class View {
       .sort((a, b) => a.z - b.z)
       .map((a) => a.draw)
       .join('')
-    this.renderer.render(this.scene, cam)
   }
 
   private bindGesture() {

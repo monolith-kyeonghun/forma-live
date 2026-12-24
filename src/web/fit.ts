@@ -1,6 +1,7 @@
 import { Euler, Matrix4 } from 'three'
 import { components, type Head } from '../mesh'
-import { animateFace, basis, engine } from './engine'
+import { basis } from './engine'
+import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 import shapeUrl from './data/shape.bin?url'
 import rig from './data/rig.json'
 
@@ -12,7 +13,7 @@ const handles = [
   373, 380, 61, 40, 37, 0, 267, 270, 291, 321, 314, 17, 84, 91, 78, 81, 13, 311, 308, 402, 14, 178,
 ]
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n))
-const badFace = '얼굴을 찾지 못했습니다. 한 사람의 얼굴이 크게 나온 밝은 정면 사진을 사용해 주세요.'
+const badFace = '얼굴을 카메라 가까이 두고 정면을 봐 주세요.'
 function landmarks(points: Float32Array) {
   const result = new Float64Array(handles.length * 3)
   rig.indices.forEach((triangle, i) => {
@@ -122,8 +123,7 @@ function fit(
         }
       }
     }
-    if (step === 7 && !(error / handles.length < 9))
-      throw new Error('얼굴 각도가 너무 크거나 가려져 있습니다. 정면 사진을 선택해 주세요.')
+    if (step === 7 && !(error / handles.length < 9)) throw new Error('잠시 정면을 봐 주세요.')
     for (let j = 0; j < n; j++) {
       const prior = j < 6 ? 0 : step < 2 ? 4 : 1.1
       a[j][j] += prior + 1e-6
@@ -138,84 +138,27 @@ function fit(
   fields.forEach((field, j) => {
     for (let k = 0; k < components; k++) face[k] += field[k] * p[j + 6]
   })
-  const project = camera(p, focal)
-  for (let i = 0; i < components; i++) posed[i] = face[i] + expression[i]
-  return { face, posed, project }
+  return face
 }
 
-function projection(template: Float32Array, result: ReturnType<typeof fit>, canvas: HTMLCanvasElement) {
-  const { width, height } = canvas
-  const data = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
-  const uv = new Float32Array(components + 3)
-  const samples: number[][] = [[], [], []]
-  for (let i = 0; i < components; i += 3) {
-    const [px, py] = result.project(result.posed, i)
-    const u = px / width,
-      v = py / height
-    const x = Math.abs(template[i]),
-      y = template[i + 1],
-      z = template[i + 2]
-    const region = Math.min((y - 182) / 16, (360 - y - 0.007 * x * x) / 31, (z - 63) / 43, (71 - x) / 23)
-    const center = z > 105 && y > 205 && y < 322 && x < 43
-    const alpha = clamp(Math.min(center ? 1 : region, Math.min(u, 1 - u, v, 1 - v) * 22))
-    uv[i] = clamp(u)
-    uv[i + 1] = clamp(v)
-    uv[i + 2] = alpha * alpha * (3 - 2 * alpha)
-    if (x > 23 && x < 48 && y > 249 && y < 288 && alpha > 0.7) {
-      const sample = (Math.floor(py) * width + Math.floor(px)) * 4
-      samples.forEach((channel, c) => channel.push(data[sample + c]))
-    }
-  }
-  samples.forEach((channel, c) => {
-    channel.sort((a, b) => a - b)
-    uv[components + c] = (channel[channel.length >> 1] ?? [179, 138, 117][c]) / 255
-  })
-  return uv
-}
-
+// Horizontal reflection must also swap the anatomical landmarks in each
+// eye and lip contour. Otherwise the solver interprets a selfie as a back view.
+const mirror = [
+  16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 27, 28,
+  29, 30, 35, 34, 33, 32, 31, 45, 44, 43, 42, 47, 46, 39, 38, 37, 36, 41, 40, 54, 53, 52, 51, 50, 49, 48, 59,
+  58, 57, 56, 55, 64, 63, 62, 61, 60, 67, 66, 65,
+]
 let shapes: Promise<Float32Array[]> | undefined
-export async function fromPhoto(file: Blob, head: Head) {
-  const input = new Image()
-  input.src = URL.createObjectURL(file)
-  const canvas = document.createElement('canvas')
-  try {
-    await input.decode()
-    if (input.naturalWidth * input.naturalHeight > 55e6) throw new Error()
-    const ratio = Math.min(1, 1440 / Math.max(input.naturalWidth, input.naturalHeight))
-    canvas.width = Math.round(input.naturalWidth * ratio)
-    canvas.height = Math.round(input.naturalHeight * ratio)
-    canvas.getContext('2d')!.drawImage(input, 0, 0, canvas.width, canvas.height)
-  } catch {
-    throw new Error('사진을 읽을 수 없습니다. 5,500만 화소 이하의 JPG나 PNG를 선택해 주세요.')
-  } finally {
-    URL.revokeObjectURL(input.src)
-    input.removeAttribute('src')
+export async function loadFit() {
+  const identity = await (shapes ??= basis(shapeUrl, rig.shape).catch((error) => {
+    shapes = undefined
+    throw error
+  }))
+  return (head: Head, motion: Float32Array, points: NormalizedLandmark[], width: number, height: number) => {
+    const target = mirror.map((index) => {
+      const pt = points[handles[index]]
+      return [(1 - pt.x) * width, pt.y * height]
+    })
+    return fit(head.template, motion, identity, target, Math.max(width, height) * 1.28)
   }
-  const [{ detector, fields }, identity] = await Promise.all([
-    engine('IMAGE'),
-    (shapes ??= basis(shapeUrl, rig.shape).catch((err) => {
-      shapes = undefined
-      throw err
-    })),
-  ])
-  const detection = detector.detect(canvas)
-  const points = detection.faceLandmarks[0]
-  if (!points) throw new Error(badFace)
-  const expression = new Float32Array(components)
-  animateFace(detection, fields, expression)
-  const target = handles.map((i) => [points[i].x * canvas.width, points[i].y * canvas.height])
-  const result = fit(
-    head.template,
-    expression,
-    identity,
-    target,
-    Math.max(canvas.width, canvas.height) * 1.28,
-  )
-  const data = new Float32Array(components * 3 + 3)
-  data.set(result.face)
-  data.set(expression, components)
-  data.set(projection(head.template, result, canvas), components * 2)
-  const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95))
-  if (!jpeg) throw new Error('사진을 처리할 수 없습니다. 더 작은 사진을 선택해 주세요.')
-  return { data, jpeg }
 }

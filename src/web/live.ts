@@ -1,101 +1,295 @@
 import { Matrix4, Quaternion } from 'three'
-import { components } from '../mesh'
-import type { View } from '../view'
+import {
+  createIcons,
+  Ellipsis,
+  CircleHelp,
+  Crosshair,
+  Globe,
+  Eye,
+  EyeOff,
+  ScanFace,
+  LockKeyhole,
+  Video,
+  Pause,
+  Square,
+} from 'lucide'
+import { Head, components } from '../mesh'
+import { View } from '../view'
+import type { loadFit } from './fit'
 
-export function setupCamera(view: View, message: (text: string) => void) {
-  const button = document.querySelector<HTMLButtonElement>('#camera')!
-  const preview = document.querySelector<HTMLButtonElement>('#preview')!
-  const video = preview.querySelector('video')!
-  const status = preview.querySelector('span')!
+createIcons({
+  icons: { Ellipsis, CircleHelp, Crosshair, Globe, Eye, EyeOff, ScanFace, LockKeyhole, Video, Pause, Square },
+})
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const input = (id: string) => $<HTMLInputElement>(id)
+const button = (id: string) => $<HTMLButtonElement>(id)
+const video = document.querySelector('video')!
+const camera = button('camera'),
+  freeze = button('freeze'),
+  stop = button('stop')
+const match = input('match'),
+  follow = input('follow'),
+  preview = input('show-preview'),
+  strength = input('strength')
+const status = $('status')
+const menu = $('menu')
+const pressed = (id: string, on: boolean) => $(id).setAttribute('aria-pressed', String(on))
+const title = (el: HTMLElement, text: string) => {
+  if (el.textContent !== text) el.textContent = text
+}
+function hint(text = '') {
+  title($('hint'), text)
+  $('hint').hidden = !text
+}
 
-  let current: AbortController | undefined
+type Mode = 'idle' | 'loading' | 'search' | 'live' | 'frozen'
+type Tracker = typeof import('./engine')
+type Solver = Awaited<ReturnType<typeof loadFit>>
+function setup(head: Head, view: View) {
+  let mode: Mode = 'idle'
+  let session: AbortController | undefined
   let frame = 0
+  let api: Tracker | undefined
+  let fields: Float32Array[] = []
+  let scores: number[] = []
   const motion = new Float32Array(components)
-  const smooth = new Float32Array(components)
+  const estimateMotion = new Float32Array(components)
   const orientation = new Quaternion()
   const target = new Quaternion()
+  const reference = new Quaternion()
+  let centered = false
   const matrix = new Matrix4()
   const mirror = new Matrix4().makeScale(-1, 1, 1)
-  const label = button.querySelector('span')!
+  let face: Float32Array | undefined
+  let solver: Solver | undefined
+  let fittingFailed = false
+  let stable = 0,
+    samples = 0,
+    missing = 0
+  const sum = new Float32Array(components)
 
-  function stop() {
-    if (!current) return
-    current.abort()
-    current = undefined
+  function render() {
+    if (api && scores.length) {
+      api.expression(scores, fields, motion, strength.valueAsNumber / 100)
+      view.track(motion, follow.checked ? orientation : undefined)
+    } else view.track()
+  }
+  function showFace() {
+    const useFace = match.checked && !!face
+    head.setFace(useFace ? face : undefined)
+    title($('name'), useFace ? '내 얼굴 맞춤' : 'GNM Head')
+    $('rematch').hidden = mode !== 'live' || !match.checked || (!face && !fittingFailed)
+    render()
+  }
+  function clearMeasurements() {
+    stable = samples = 0
+    sum.fill(0)
+  }
+  function center() {
+    centered = false
+    orientation.identity()
+    view.reset(0, 0)
+    render()
+  }
+  function showPreview() {
+    $('preview').hidden = !video.srcObject
+    // Keep the playing video in the layout for inline playback on iOS.
+    $('preview').classList.toggle('concealed', !preview.checked)
+    $('hide').hidden = !video.srcObject
+    pressed('hide', preview.checked)
+  }
+  function state(next: Mode, label?: string) {
+    mode = next
+    const live = mode === 'live',
+      running = live || mode === 'search',
+      frozen = mode === 'frozen'
+    status.dataset.state = mode
+    title(
+      status,
+      label ??
+        { idle: '대기 중', loading: '준비 중', search: '얼굴 찾는 중', live: '실시간', frozen: '정지 화면' }[
+          mode
+        ],
+    )
+    camera.disabled = false
+    camera.hidden = running || mode === 'loading'
+    title(camera.querySelector('span')!, frozen ? '다시 시작' : '카메라 시작')
+    freeze.hidden = !running
+    freeze.disabled = !live
+    stop.hidden = mode === 'idle'
+    title(stop.querySelector('span')!, frozen ? '초기화' : mode === 'loading' ? '취소' : '종료')
+    $('rematch').hidden = !live || !match.checked || (!face && !fittingFailed)
+    showPreview()
+  }
+
+  function end(keep = false) {
+    session?.abort()
+    session = undefined
     cancelAnimationFrame(frame)
     const stream = video.srcObject as MediaStream | null
-    stream?.getTracks().forEach((t) => t.stop())
+    stream?.getTracks().forEach((track) => track.stop())
     video.pause()
     video.srcObject = null
-    preview.hidden = true
-    preview.classList.remove('tracking')
-    button.setAttribute('aria-pressed', 'false')
-    label.textContent = '카메라'
-    button.title = '실시간 카메라 시작'
-    smooth.fill(0)
+    clearMeasurements()
+    missing = 0
+    estimateMotion.fill(0)
+    hint()
+    if (keep) {
+      state('frozen')
+      return
+    }
+    scores = []
+    face = undefined
+    motion.fill(0)
+    centered = false
     orientation.identity()
-    view.track()
+    state('idle')
+    showFace()
+    view.reset(0, 0)
+  }
+
+  async function prepareFit(signal: AbortSignal) {
+    fittingFailed = false
+    try {
+      const { loadFit } = await import('./fit')
+      if (signal.aborted) return
+      const fit = await loadFit()
+      if (!signal.aborted) solver = fit
+    } catch {
+      if (!signal.aborted) {
+        fittingFailed = true
+        showFace()
+      }
+    }
+  }
+
+  function refit() {
+    clearMeasurements()
+    face = undefined
+    center()
+    showFace()
+    if (!solver && session) void prepareFit(session.signal)
   }
 
   async function start() {
+    if (session) return
     if (!navigator.mediaDevices?.getUserMedia) {
-      message('카메라를 사용할 수 없습니다. Safari나 Chrome에서 HTTPS 주소를 직접 열어 주세요.')
+      hint('Safari 또는 Chrome에서 HTTPS 주소를 직접 열어 주세요.')
       return
     }
-    current = new AbortController()
-    const { signal } = current
-    button.setAttribute('aria-pressed', 'true')
-    button.title = '카메라 끄기'
-    label.textContent = '종료'
-    preview.hidden = false
-    status.textContent = '권한 대기'
+    session = new AbortController()
+    const { signal } = session
+    const wasFrozen = mode === 'frozen'
+    state('loading', '권한 확인')
+    hint()
+    let permission = false
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        video: {
+          facingMode: 'user',
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 30 },
+        },
         audio: false,
       })
       if (signal.aborted) {
         stream.getTracks().forEach((t) => t.stop())
         return
       }
-      stream.getVideoTracks()[0].addEventListener('ended', stop, { once: true, signal })
+      permission = true
+      stream.getVideoTracks()[0].addEventListener('ended', () => end(), { once: true, signal })
       video.srcObject = stream
-      status.textContent = '준비 중'
-      const [, { engine, animateFace }] = await Promise.all([video.play(), import('./engine')])
+      state('loading', '모델 준비 중')
+      hint('잠시 정면을 보고 편안한 표정을 지어 주세요.')
+      if (match.checked && !solver) void prepareFit(signal)
+      const [, tracking] = await Promise.all([video.play(), import('./engine')])
       if (signal.aborted) return
-      const { detector, fields } = await engine('VIDEO')
+      const { detector, fields: loaded } = await tracking.engine()
       if (signal.aborted) return
-      view.reset(0, 0)
+      api = tracking
+      fields = loaded
+      scores = []
+      face = undefined
+      clearMeasurements()
+      showFace()
+      center()
+      state('search')
+      hint('화면 중앙에 얼굴을 비춰 주세요.')
       let previous = -1,
         lastTime = -1000
       function tick(time: number) {
         if (signal.aborted) return
-        if (video.readyState >= 2 && previous !== video.currentTime && time - lastTime >= 32) {
+        if (video.readyState >= 2 && video.currentTime !== previous && time - lastTime >= 32) {
           try {
             previous = video.currentTime
-            const result = detector.detectForVideo(video, performance.now())
-            const t = result.facialTransformationMatrixes[0]
-            const tracking = !!t && !!result.faceLandmarks.length
-            preview.classList.toggle('tracking', tracking)
-            const text = tracking ? '실시간' : '얼굴 찾는 중'
-            if (status.textContent !== text) status.textContent = text
-            if (tracking) {
-              animateFace(result, fields, motion, true)
-              matrix.fromArray(t.data).premultiply(mirror).multiply(mirror)
-              target.setFromRotationMatrix(matrix).normalize()
-            } else {
-              motion.fill(0)
-              target.identity()
-            }
-            const dt = Math.min(120, time - lastTime) / 1000
-            const alpha = 1 - Math.exp(-dt * (tracking ? 35 : 9))
-            for (let i = 0; i < components; i++) smooth[i] += (motion[i] - smooth[i]) * alpha
-            orientation.slerp(target, 1 - Math.exp(-dt * 18))
-            view.track(smooth, orientation)
+            const dt = Math.min(0.12, (time - lastTime) / 1000)
             lastTime = time
+            const result = detector.detectForVideo(video, performance.now())
+            const pose = result.facialTransformationMatrixes[0],
+              points = result.faceLandmarks[0]
+            if (!pose || !points) {
+              missing++
+              if (missing > 3) {
+                if (mode !== 'search') state('search')
+                if (missing > 25) centered = false
+                clearMeasurements()
+                hint('화면 중앙에 얼굴을 비춰 주세요.')
+                orientation.slerp(new Quaternion(), 1 - Math.exp(-dt * 12))
+                scores = scores.map((v) => v * Math.exp(-dt * 12))
+                render()
+              }
+            } else {
+              missing = 0
+              if (mode !== 'live') state('live')
+              matrix.fromArray(pose.data).premultiply(mirror).multiply(mirror)
+              target.setFromRotationMatrix(matrix).normalize()
+              if (!centered) {
+                reference.copy(target).invert()
+                centered = true
+              }
+              target.multiply(reference)
+              orientation.slerp(target, 1 - Math.exp(-dt * 24))
+              const measured = tracking.coefficients(result)
+              scores = measured.map((value, i) => value + ((scores[i] ?? value) - value) * Math.exp(-dt * 32))
+
+              if (match.checked && !face) {
+                // Average three estimates made from separate frames, compensating
+                // for expression before solving for the neutral GNM face.
+                const frontal = matrix.elements[10] > 0.85 && Math.abs(points[33].x - points[263].x) > 0.105
+                if (fittingFailed) {
+                  hint('기본 얼굴로 추적 중입니다. 다시 맞춤을 눌러 주세요.')
+                } else if (!frontal) {
+                  clearMeasurements()
+                  hint('얼굴을 조금 더 가까이 두고 정면을 봐 주세요.')
+                } else if (!solver) {
+                  hint('얼굴형 모델을 불러오고 있습니다.')
+                } else {
+                  stable++
+                  hint('얼굴형을 맞추고 있습니다. 잠시 정면을 봐 주세요.')
+                  if (stable >= 5 && (stable - 5) % 4 === 0) {
+                    const raw = tracking.expression(measured, fields, estimateMotion)
+                    try {
+                      const sample = solver(head, raw, points, video.videoWidth, video.videoHeight)
+                      for (let i = 0; i < components; i++) sum[i] += sample[i]
+                      if (++samples === 3) {
+                        face = sum.map((v) => v / 3)
+                        clearMeasurements()
+                        showFace()
+                        hint()
+                      }
+                    } catch {
+                      clearMeasurements()
+                      hint('얼굴을 가리지 않고 정면을 봐 주세요.')
+                    }
+                  }
+                }
+              } else hint()
+              render()
+            }
           } catch {
-            stop()
-            message('카메라 영상을 분석하지 못했습니다. 카메라를 다시 켜 주세요.')
+            end()
+            hint('카메라 영상을 분석하지 못했습니다. 카메라를 다시 켜 주세요.')
             return
           }
         }
@@ -104,19 +298,103 @@ export function setupCamera(view: View, message: (text: string) => void) {
       frame = requestAnimationFrame(tick)
     } catch (error) {
       if (signal.aborted) return
-      stop()
+      end(wasFrozen)
       if (error instanceof DOMException && error.name === 'NotAllowedError')
-        message('카메라 접근이 차단됐습니다. 브라우저의 웹사이트 설정에서 카메라를 허용해 주세요.')
-      else if (error instanceof Error && error.message.startsWith('얼굴 분석')) message(error.message)
-      else message('카메라를 열 수 없습니다. 다른 앱의 카메라 사용을 확인해 주세요.')
+        hint('브라우저의 웹사이트 설정에서 카메라 접근을 허용해 주세요.')
+      else if (permission) hint('모델을 열지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.')
+      else hint('카메라를 열 수 없습니다. 다른 앱의 카메라 사용을 확인해 주세요.')
     }
   }
-  button.onclick = () => (current ? stop() : void start())
-  button.hidden = false
-  preview.onclick = stop
+
+  camera.onclick = () => void start()
+  freeze.onclick = () => {
+    if (mode === 'live') end(true)
+  }
+  stop.onclick = () => end()
+  $('center').onclick = center
+  $('viewport').ondblclick = center
+  $('rematch').onclick = refit
+  match.onchange = () => {
+    clearMeasurements()
+    if (match.checked && session && !solver) void prepareFit(session.signal)
+    showFace()
+  }
+  follow.onchange = render
+  preview.onchange = showPreview
+  $('hide').onclick = () => {
+    preview.checked = !preview.checked
+    showPreview()
+  }
+  strength.oninput = () => {
+    const n = strength.valueAsNumber
+    title($('percent'), n + '%')
+    strength.setAttribute('aria-valuetext', n + '%')
+    strength.style.setProperty('--p', n / 1.5 + '%')
+    render()
+  }
+  strength.dispatchEvent(new Event('input'))
+  $('percent').onclick = () => {
+    strength.value = '100'
+    strength.dispatchEvent(new Event('input'))
+  }
+  const colors = [...document.querySelectorAll<HTMLButtonElement>('.palette button')]
+  let wire = false,
+    color = 0
+  function finish() {
+    pressed('wire', wire)
+    colors.forEach((b, i) => b.setAttribute('aria-pressed', String(!wire && color === i)))
+    view.setMode(wire ? 'wire' : 'solid')
+    view.setColor(color)
+  }
+  $('wire').onclick = () => {
+    wire = !wire
+    finish()
+  }
+  colors.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        color = i
+        wire = false
+        finish()
+      }),
+  )
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stop()
+    if (document.hidden && session) end()
   })
-  window.addEventListener('pagehide', stop)
-  return stop
+  window.addEventListener('pagehide', () => end())
+  state('idle')
+  view.reset(12, 2)
 }
+
+function toggleMenu(open: boolean) {
+  menu.hidden = !open
+  $('settings').setAttribute('aria-expanded', String(open))
+}
+$('settings').onclick = () => toggleMenu(!!menu.hidden)
+document.addEventListener('pointerdown', (e) => {
+  if (!(e.target as Element).closest('#menu,#settings')) toggleMenu(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toggleMenu(false)
+})
+const guide = $<HTMLDialogElement>('guide')
+$('help').onclick = () => {
+  toggleMenu(false)
+  guide.showModal()
+}
+$('close').onclick = () => guide.close()
+
+async function init() {
+  const response = await fetch('./live-head.bin')
+  if (!response.ok) throw new Error()
+  const head = new Head(await response.arrayBuffer())
+  const view = new View($<HTMLCanvasElement>('viewport'), head)
+  setup(head, view)
+}
+init().catch(() => {
+  title(status, '다시 시도')
+  hint('3D 모델을 열지 못했습니다. WebGL 2 지원과 네트워크 상태를 확인해 주세요.')
+  camera.disabled = false
+  title(camera.querySelector('span')!, '새로고침')
+  camera.onclick = () => location.reload()
+})
